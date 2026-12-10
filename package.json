@@ -3,7 +3,12 @@
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "test": "jest",
-    "typeorm": "typeorm-ts-node-commonjs"
+    "typeorm": "ts-node -r tsconfig-paths/register ./node_modules/typeorm/cli.js",
+    "migration:create": "yarn typeorm migration:create",
+    "migration:generate": "yarn typeorm migration:generate -d src/config/data-source.ts",
+    "migration:run": "yarn typeorm migration:run -d src/config/data-source.ts",
+    "migration:revert": "yarn typeorm migration:revert -d src/config/data-source.ts",
+    "migration:show": "yarn typeorm migration:show -d src/config/data-source.ts"
   },
   "dependencies": {
     "@apollo/client": "^4.3.10",
@@ -23,6 +28,7 @@
     "jest": "^30.5.2",
     "ts-jest": "^29.4.15",
     "ts-node": "^10.9.2",
+    "tsconfig-paths": "^4.2.0",
     "typescript": "^7.0.2"
   }
 }
