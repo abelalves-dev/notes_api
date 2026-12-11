@@ -1,6 +1,7 @@
 {
     "scripts": {
         "build": "tsc",
+        "start": "nodemon src/App.ts",
         "typecheck": "tsc --noEmit",
         "test": "jest",
         "lint": "eslint .",
@@ -17,17 +18,24 @@
     },
     "dependencies": {
         "@apollo/client": "^4.3.10",
-        "@apollo/server": "^6.0.0",
+        "@apollo/server": "^5.0.0",
+        "@as-integrations/express5": "^1.1.2",
         "class-validator": "^0.15.1",
+        "cors": "^2.8.6",
         "dotenv": "^18.0.10",
-        "graphql": "^17.1.0",
+        "express": "^5",
+        "graphql": "^16.12.0",
+        "graphql-scalars": "^1.25.0",
         "pg": "^8.23.1",
         "reflect-metadata": "^0.2.2",
         "rxjs": "^7.8.2",
+        "type-graphql": "^2.0.0-rc.3",
         "typeorm": "^1.1.4"
     },
     "devDependencies": {
         "@eslint/js": "^10.0.1",
+        "@types/cors": "^2.8.19",
+        "@types/express": "^5",
         "@types/jest": "^30.0.0",
         "@types/node": "^26.6.12",
         "@types/pg": "^8.23.1",
@@ -38,6 +46,7 @@
         "eslint-plugin-unused-imports": "^4.4.1",
         "husky": "^9.1.7",
         "jest": "^30.5.2",
+        "nodemon": "^3.1.14",
         "prettier": "^3.10.2",
         "ts-jest": "^29.4.15",
         "ts-node": "^10.9.2",

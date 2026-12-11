@@ -15,6 +15,7 @@ const config: Config = {
         "^@repositories/(.*)$": "<rootDir>/src/repositories/$1",
         "^@resolvers/(.*)$": "<rootDir>/src/resolvers/$1",
         "^@routes/(.*)$": "<rootDir>/src/routes/$1",
+        "^@server/(.*)$": "<rootDir>/src/server/$1",
         "^@utils/(.*)$": "<rootDir>/src/utils/$1",
     },
     clearMocks: true,

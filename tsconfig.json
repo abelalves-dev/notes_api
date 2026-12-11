@@ -24,6 +24,7 @@
             "@repositories/*": ["./src/repositories/*"],
             "@resolvers/*": ["./src/resolvers/*"],
             "@routes/*": ["./src/routes/*"],
+            "@server/*": ["./src/server/*"],
             "@utils/*": ["./src/utils/*"]
         }
     },
