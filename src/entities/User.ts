@@ -7,9 +7,12 @@ import {
     DeleteDateColumn,
     Entity,
     Index,
+    OneToMany,
     PrimaryGeneratedColumn,
     UpdateDateColumn,
 } from "typeorm";
+
+import { Category } from "./Category";
 
 @Entity("users")
 @Index("idx_user_email_unique", ["email"], { unique: true })
@@ -33,6 +36,9 @@ export class User extends BaseEntity {
 
     @Column({ name: "user_type", type: "enum", enum: UserType })
     typeUser: UserType;
+
+    @OneToMany(() => Category, (category) => category.user, { eager: false })
+    categories: Category[];
 
     @CreateDateColumn({ name: "created_at" })
     createdAt: Date;

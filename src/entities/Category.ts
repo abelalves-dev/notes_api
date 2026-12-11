@@ -6,7 +6,8 @@ import {
     DeleteDateColumn,
     Entity,
     Index,
-    OneToMany,
+    JoinColumn,
+    ManyToOne,
     PrimaryGeneratedColumn,
     UpdateDateColumn,
 } from "typeorm";
@@ -20,7 +21,8 @@ export class Category extends BaseEntity {
     @Column({ name: "user_id", type: "uuid", nullable: false })
     userId: string;
 
-    @OneToMany(() => User, (user) => user.id)
+    @ManyToOne(() => User, (user) => user.categories, { nullable: false, eager: false })
+    @JoinColumn({ name: "user_id" })
     user: User;
 
     @Column({ name: "name", type: "varchar", length: 100, nullable: false })
