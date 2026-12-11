@@ -1,4 +1,5 @@
 import { User } from "@entities/User";
+import { CategoryType } from "@utils/enums/categoryType";
 import {
     BaseEntity,
     Column,
@@ -33,6 +34,9 @@ export class Category extends BaseEntity {
 
     @Column({ name: "description", type: "varchar", length: 255, nullable: true })
     description?: string | null;
+
+    @Column({ name: "category_type", type: "enum", enum: CategoryType, nullable: false })
+    category_type: CategoryType;
 
     @CreateDateColumn({ name: "created_at" })
     createdAt: Date;
