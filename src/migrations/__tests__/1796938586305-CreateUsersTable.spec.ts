@@ -165,7 +165,7 @@ describe("CreateUsersTable1796938586305", () => {
     });
 
     describe("down", () => {
-        it("drops every policy, the helper function, the index and the table", async () => {
+        it("drops every policy, the helper function, the enum types, the index and the table", async () => {
             await runDown();
 
             expect(findQuery("DROP POLICY IF EXISTS users_insert_public ON users")).toBeDefined();
@@ -179,6 +179,8 @@ describe("CreateUsersTable1796938586305", () => {
                 findQuery("DROP POLICY IF EXISTS users_authenticated_select ON users"),
             ).toBeDefined();
             expect(findQuery("DROP FUNCTION IF EXISTS current_user_id()")).toBeDefined();
+            expect(findQuery("DROP TYPE IF EXISTS users_gender_enum")).toBeDefined();
+            expect(findQuery("DROP TYPE IF EXISTS users_user_type_enum")).toBeDefined();
 
             expect(queryRunner.dropIndex).toHaveBeenCalledWith("users", "idx_user_email_unique");
             expect(queryRunner.dropTable).toHaveBeenCalledWith("users", true);

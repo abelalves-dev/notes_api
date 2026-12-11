@@ -178,13 +178,14 @@ describe("CreateTasksTable1796954587476", () => {
     });
 
     describe("down", () => {
-        it("drops the owner-only policies", async () => {
+        it("drops the owner-only policies and the enum type", async () => {
             await runDown();
 
             expect(findQuery("DROP POLICY IF EXISTS tasks_owner_select")).toBeDefined();
             expect(findQuery("DROP POLICY IF EXISTS tasks_owner_insert")).toBeDefined();
             expect(findQuery("DROP POLICY IF EXISTS tasks_owner_update")).toBeDefined();
             expect(findQuery("DROP POLICY IF EXISTS tasks_owner_delete")).toBeDefined();
+            expect(findQuery("DROP TYPE IF EXISTS tasks_priority_enum")).toBeDefined();
         });
 
         it("drops the index and the table", async () => {

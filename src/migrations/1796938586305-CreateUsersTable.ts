@@ -134,6 +134,8 @@ export class CreateUsersTable1796938586305 implements MigrationInterface {
         await queryRunner.query(`DROP POLICY IF EXISTS users_authenticated_update ON users`);
         await queryRunner.query(`DROP POLICY IF EXISTS users_authenticated_select ON users`);
         await queryRunner.query(`DROP FUNCTION IF EXISTS current_user_id()`);
+        await queryRunner.query(`DROP TYPE IF EXISTS users_gender_enum`);
+        await queryRunner.query(`DROP TYPE IF EXISTS users_user_type_enum`);
         await queryRunner.dropIndex("users", "idx_user_email_unique");
         await queryRunner.dropTable("users", true);
     }

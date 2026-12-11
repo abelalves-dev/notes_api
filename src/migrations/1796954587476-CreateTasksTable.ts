@@ -126,6 +126,7 @@ export class CreateTasksTable1796954587476 implements MigrationInterface {
         await queryRunner.query(`DROP POLICY IF EXISTS tasks_owner_update ON tasks`);
         await queryRunner.query(`DROP POLICY IF EXISTS tasks_owner_insert ON tasks`);
         await queryRunner.query(`DROP POLICY IF EXISTS tasks_owner_select ON tasks`);
+        await queryRunner.query(`DROP TYPE IF EXISTS tasks_priority_enum`);
         await queryRunner.dropIndex("tasks", "idx_tasks_user_id");
         await queryRunner.dropTable("tasks", true);
     }
