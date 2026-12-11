@@ -13,7 +13,7 @@ import {
 } from "typeorm";
 
 @Entity("categories")
-@Index("idx_category_name_unique", ["name"], { unique: true })
+@Index("idx_category_user_name_unique", ["userId", "name"], { unique: true })
 export class Category extends BaseEntity {
     @PrimaryGeneratedColumn("uuid")
     id: string;
