@@ -17,6 +17,7 @@ import {
 
 @Entity("users")
 @Index("idx_user_email_unique", ["email"], { unique: true })
+@Index("idx_user_username_unique", ["username"], { unique: true })
 export class User extends BaseEntity {
     @PrimaryGeneratedColumn("uuid") id: string;
 
@@ -28,6 +29,9 @@ export class User extends BaseEntity {
 
     @Column({ name: "date_birth" })
     dateBirth: Date;
+
+    @Column({ name: "username", length: 64 })
+    username: string;
 
     @Column({ name: "email", unique: true })
     email: string;
