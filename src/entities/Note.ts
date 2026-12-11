@@ -1,3 +1,4 @@
+import { User } from "@entities/User";
 import {
     BaseEntity,
     Column,
@@ -5,6 +6,8 @@ import {
     DeleteDateColumn,
     Entity,
     Index,
+    JoinColumn,
+    ManyToOne,
     PrimaryGeneratedColumn,
     UpdateDateColumn,
 } from "typeorm";
@@ -14,6 +17,13 @@ import {
 export class Note extends BaseEntity {
     @PrimaryGeneratedColumn("uuid")
     id: string;
+
+    @Column({ name: "user_id", type: "uuid", nullable: false })
+    userId: string;
+
+    @ManyToOne(() => User, (user) => user.notes, { nullable: false, eager: false })
+    @JoinColumn({ name: "user_id" })
+    user: User;
 
     @Column({ name: "title", type: "varchar", length: 255, nullable: false })
     title: string;
