@@ -1,3 +1,4 @@
+import { Category } from "@entities/Category";
 import { UserGender } from "@utils/enums/userGender";
 import { UserType } from "@utils/enums/userType";
 import {
@@ -11,8 +12,6 @@ import {
     PrimaryGeneratedColumn,
     UpdateDateColumn,
 } from "typeorm";
-
-import { Category } from "./Category";
 
 @Entity("users")
 @Index("idx_user_email_unique", ["email"], { unique: true })
