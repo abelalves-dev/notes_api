@@ -13,7 +13,10 @@ import {
 } from "typeorm";
 
 @Entity("notes")
-@Index("idx_note_user_title_unique", ["userId", "title"], { unique: true })
+@Index("idx_note_user_title_unique", ["userId", "title"], {
+    unique: true,
+    where: `"deleted_at" IS NULL`,
+})
 export class Note extends BaseEntity {
     @PrimaryGeneratedColumn("uuid")
     id: string;
