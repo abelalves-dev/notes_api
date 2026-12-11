@@ -1,6 +1,7 @@
 import js from "@eslint/js";
 import tseslint from "typescript-eslint";
 import prettier from "eslint-config-prettier";
+import simpleImportSort from "eslint-plugin-simple-import-sort";
 import unusedImports from "eslint-plugin-unused-imports";
 
 export default tseslint.config(
@@ -16,9 +17,12 @@ export default tseslint.config(
         files: ["**/*.ts"],
         plugins: {
             "unused-imports": unusedImports,
+            "simple-import-sort": simpleImportSort,
         },
         rules: {
             "unused-imports/no-unused-imports": "error",
+            "simple-import-sort/imports": "error",
+            "simple-import-sort/exports": "error",
             "@typescript-eslint/no-unused-vars": [
                 "warn",
                 {

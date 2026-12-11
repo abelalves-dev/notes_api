@@ -1,6 +1,6 @@
-import { MigrationInterface, QueryRunner, Table, TableIndex } from "typeorm";
 import { UserGender } from "@utils/enums/userGender";
 import { UserType } from "@utils/enums/userType";
+import { MigrationInterface, QueryRunner, Table, TableIndex } from "typeorm";
 
 export class CreateUsersTable1796938586305 implements MigrationInterface {
     name = "CreateUsersTable1796938586305";

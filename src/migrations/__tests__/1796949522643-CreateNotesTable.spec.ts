@@ -1,4 +1,5 @@
 import { QueryRunner, Table, TableIndex } from "typeorm";
+
 import { CreateNotesTable1796949522643 } from "../1796949522643-CreateNotesTable";
 
 type MockedQueryRunner = {

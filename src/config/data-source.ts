@@ -1,6 +1,9 @@
 import "reflect-metadata";
+
 import path from "node:path";
+
 import { DataSource } from "typeorm";
+
 import { env } from "./env";
 
 export const AppDataSource = new DataSource({

@@ -1,3 +1,4 @@
+import { User } from "@entities/User";
 import {
     BaseEntity,
     Column,
@@ -5,6 +6,7 @@ import {
     DeleteDateColumn,
     Entity,
     Index,
+    OneToMany,
     PrimaryGeneratedColumn,
     UpdateDateColumn,
 } from "typeorm";
@@ -14,6 +16,12 @@ import {
 export class Category extends BaseEntity {
     @PrimaryGeneratedColumn("uuid")
     id: string;
+
+    @Column({ name: "user_id", type: "uuid", nullable: false })
+    userId: string;
+
+    @OneToMany(() => User, (user) => user.id)
+    user: User;
 
     @Column({ name: "name", type: "varchar", length: 100, nullable: false })
     name: string;

@@ -1,6 +1,7 @@
-import { QueryRunner, Table, TableIndex } from "typeorm";
 import { UserGender } from "@utils/enums/userGender";
 import { UserType } from "@utils/enums/userType";
+import { QueryRunner, Table, TableIndex } from "typeorm";
+
 import { CreateUsersTable1796938586305 } from "../1796938586305-CreateUsersTable";
 
 type MockedQueryRunner = {

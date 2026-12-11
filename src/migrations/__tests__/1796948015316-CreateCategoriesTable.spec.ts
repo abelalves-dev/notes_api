@@ -1,4 +1,5 @@
 import { QueryRunner, Table, TableIndex } from "typeorm";
+
 import { CreateCategoriesTable1796948015316 } from "../1796948015316-CreateCategoriesTable";
 
 type MockedQueryRunner = {
