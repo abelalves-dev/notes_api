@@ -46,7 +46,7 @@ export class CreateCategoriesTable1796948015316 implements MigrationInterface {
                     },
                 ],
             }),
-            true
+            true,
         );
 
         await queryRunner.createIndex(
@@ -55,10 +55,12 @@ export class CreateCategoriesTable1796948015316 implements MigrationInterface {
                 name: "idx_category_name_unique",
                 columnNames: ["name"],
                 isUnique: true,
-            })
+            }),
         );
 
-        await queryRunner.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE categories TO abelalves`);
+        await queryRunner.query(
+            `GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE categories TO abelalves`,
+        );
 
         await queryRunner.query(`
             CREATE OR REPLACE FUNCTION can_access_categories()
@@ -110,10 +112,18 @@ export class CreateCategoriesTable1796948015316 implements MigrationInterface {
     }
 
     public async down(queryRunner: QueryRunner): Promise<void> {
-        await queryRunner.query(`DROP POLICY IF EXISTS categories_authenticated_delete ON categories`);
-        await queryRunner.query(`DROP POLICY IF EXISTS categories_authenticated_update ON categories`);
-        await queryRunner.query(`DROP POLICY IF EXISTS categories_authenticated_insert ON categories`);
-        await queryRunner.query(`DROP POLICY IF EXISTS categories_authenticated_select ON categories`);
+        await queryRunner.query(
+            `DROP POLICY IF EXISTS categories_authenticated_delete ON categories`,
+        );
+        await queryRunner.query(
+            `DROP POLICY IF EXISTS categories_authenticated_update ON categories`,
+        );
+        await queryRunner.query(
+            `DROP POLICY IF EXISTS categories_authenticated_insert ON categories`,
+        );
+        await queryRunner.query(
+            `DROP POLICY IF EXISTS categories_authenticated_select ON categories`,
+        );
         await queryRunner.query(`DROP FUNCTION IF EXISTS can_access_categories()`);
         await queryRunner.dropIndex("categories", "idx_category_name_unique");
         await queryRunner.dropTable("categories", true);

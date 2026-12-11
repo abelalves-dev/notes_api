@@ -158,3 +158,6 @@ vite.config.ts.timestamp-*
 
 # agents.md
 AGENTS.md
+
+# husky
+.husky/_

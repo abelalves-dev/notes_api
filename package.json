@@ -1,34 +1,47 @@
 {
-  "scripts": {
-    "build": "tsc",
-    "typecheck": "tsc --noEmit",
-    "test": "jest",
-    "typeorm": "ts-node -r tsconfig-paths/register ./node_modules/typeorm/cli.js",
-    "migration:create": "yarn typeorm migration:create",
-    "migration:generate": "yarn typeorm migration:generate -d src/config/data-source.ts",
-    "migration:run": "yarn typeorm migration:run -d src/config/data-source.ts",
-    "migration:revert": "yarn typeorm migration:revert -d src/config/data-source.ts",
-    "migration:show": "yarn typeorm migration:show -d src/config/data-source.ts"
-  },
-  "dependencies": {
-    "@apollo/client": "^4.3.10",
-    "@apollo/server": "^6.0.0",
-    "class-validator": "^0.15.1",
-    "dotenv": "^18.0.10",
-    "graphql": "^17.1.0",
-    "pg": "^8.23.1",
-    "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.2",
-    "typeorm": "^1.1.4"
-  },
-  "devDependencies": {
-    "@types/jest": "^30.0.0",
-    "@types/node": "^26.6.12",
-    "@types/pg": "^8.23.1",
-    "jest": "^30.5.2",
-    "ts-jest": "^29.4.15",
-    "ts-node": "^10.9.2",
-    "tsconfig-paths": "^4.2.0",
-    "typescript": "^7.0.2"
-  }
+    "scripts": {
+        "build": "tsc",
+        "typecheck": "tsc --noEmit",
+        "test": "jest",
+        "lint": "eslint .",
+        "lint:fix": "eslint . --fix",
+        "format": "prettier --write .",
+        "format:check": "prettier --check .",
+        "typeorm": "ts-node -r tsconfig-paths/register ./node_modules/typeorm/cli.js",
+        "migration:create": "yarn typeorm migration:create",
+        "migration:generate": "yarn typeorm migration:generate -d src/config/data-source.ts",
+        "migration:run": "yarn typeorm migration:run -d src/config/data-source.ts",
+        "migration:revert": "yarn typeorm migration:revert -d src/config/data-source.ts",
+        "migration:show": "yarn typeorm migration:show -d src/config/data-source.ts",
+        "prepare": "husky"
+    },
+    "dependencies": {
+        "@apollo/client": "^4.3.10",
+        "@apollo/server": "^6.0.0",
+        "class-validator": "^0.15.1",
+        "dotenv": "^18.0.10",
+        "graphql": "^17.1.0",
+        "pg": "^8.23.1",
+        "reflect-metadata": "^0.2.2",
+        "rxjs": "^7.8.2",
+        "typeorm": "^1.1.4"
+    },
+    "devDependencies": {
+        "@eslint/js": "^10.0.1",
+        "@types/jest": "^30.0.0",
+        "@types/node": "^26.6.12",
+        "@types/pg": "^8.23.1",
+        "@typescript/native": "npm:typescript@^7.0.2",
+        "eslint": "^10.16.0",
+        "eslint-config-prettier": "^10.2.0",
+        "eslint-plugin-unused-imports": "^4.4.1",
+        "husky": "^9.1.7",
+        "jest": "^30.5.2",
+        "prettier": "^3.10.2",
+        "ts-jest": "^29.4.15",
+        "ts-node": "^10.9.2",
+        "tsconfig-paths": "^4.2.0",
+        "typescript": "npm:@typescript/typescript6@^6.0.2",
+        "typescript-eslint": "^8.75.0"
+    }
 }

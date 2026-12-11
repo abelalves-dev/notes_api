@@ -71,7 +71,7 @@ export class CreateUsersTable1796938586305 implements MigrationInterface {
                     },
                 ],
             }),
-            true
+            true,
         );
 
         await queryRunner.createIndex(
@@ -80,7 +80,7 @@ export class CreateUsersTable1796938586305 implements MigrationInterface {
                 name: "idx_user_email_unique",
                 columnNames: ["email"],
                 isUnique: true,
-            })
+            }),
         );
 
         await queryRunner.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE users TO abelalves`);
@@ -126,7 +126,6 @@ export class CreateUsersTable1796938586305 implements MigrationInterface {
                 TO abelalves
                 USING (current_user_id() IS NOT NULL)
         `);
-
     }
 
     public async down(queryRunner: QueryRunner): Promise<void> {
