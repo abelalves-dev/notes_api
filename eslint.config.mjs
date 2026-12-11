@@ -13,6 +13,7 @@ export default tseslint.config(
         ...js.configs.recommended,
     },
     {
+        files: ["**/*.ts"],
         plugins: {
             "unused-imports": unusedImports,
         },
