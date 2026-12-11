@@ -1,5 +1,6 @@
 import { Category } from "@entities/Category";
 import { Note } from "@entities/Note";
+import { Task } from "@entities/Task";
 import { UserGender } from "@utils/enums/userGender";
 import { UserType } from "@utils/enums/userType";
 import {
@@ -42,6 +43,9 @@ export class User extends BaseEntity {
 
     @OneToMany(() => Note, (note) => note.user, { eager: false })
     notes: Note[];
+
+    @OneToMany(() => Task, (task) => task.user, { eager: false })
+    tasks: Task[];
 
     @CreateDateColumn({ name: "created_at" })
     createdAt: Date;
