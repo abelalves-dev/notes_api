@@ -2,6 +2,9 @@ import "dotenv/config";
 
 export interface EnvConfig {
     nodeEnv: string;
+    jwt: {
+        secret: string;
+    };
     db: {
         host: string;
         port: number;
@@ -14,6 +17,9 @@ export interface EnvConfig {
 
 export const env: EnvConfig = {
     nodeEnv: process.env.NODE_ENV ?? "development",
+    jwt: {
+        secret: process.env.JWT_SECRET ?? "",
+    },
     db: {
         host: process.env.DB_HOST ?? "localhost",
         port: Number(process.env.DB_PORT ?? 5432),
