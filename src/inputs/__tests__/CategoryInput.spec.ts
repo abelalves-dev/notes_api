@@ -1,8 +1,9 @@
 import "reflect-metadata";
 
-import { CategoryCreateInput, CategoryFilterInput, CategoryUpdateInput } from "@inputs/CategoryInput";
 import { CategoryType } from "@utils/enums/categoryType";
 import { validate, ValidationError } from "class-validator";
+
+import { CategoryCreateInput, CategoryFilterInput, CategoryUpdateInput } from "../CategoryInput";
 
 type DtoConstructor<T extends object> = new () => T;
 

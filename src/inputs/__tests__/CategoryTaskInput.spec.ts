@@ -1,7 +1,8 @@
 import "reflect-metadata";
 
-import { CategoryTaskInput } from "@inputs/CategoryTaskInput";
 import { validate, ValidationError } from "class-validator";
+
+import { CategoryTaskInput } from "../CategoryTaskInput";
 
 type DtoConstructor<T extends object> = new () => T;
 
