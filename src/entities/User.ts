@@ -42,6 +42,15 @@ export class User extends BaseEntity {
     @Column({ name: "user_type", type: "enum", enum: UserType })
     typeUser: UserType;
 
+    @Column({ name: "two_factor_enable", type: "boolean", default: false })
+    twoFactorEnabled: boolean;
+
+    @Column({ name: "two_factor_secret", type: "varchar", length: 400, nullable: true })
+    twoFactorSecret?: string | null;
+
+    @Column({ name: "two_factor_recovery_codes", type: "varchar", length: 1024, nullable: true })
+    twoFactorRecoveryCodes?: string | null;
+
     @OneToMany(() => Category, (category) => category.user, { eager: false })
     categories: Category[];
 
