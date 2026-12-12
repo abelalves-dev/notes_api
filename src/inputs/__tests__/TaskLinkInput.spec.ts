@@ -1,8 +1,7 @@
 import "reflect-metadata";
 
+import { TaskLinkInput } from "@inputs/TaskLinkInput";
 import { validate, ValidationError } from "class-validator";
-
-import { TaskLinkInput } from "../TaskLinkInput";
 
 type DtoConstructor<T extends object> = new () => T;
 

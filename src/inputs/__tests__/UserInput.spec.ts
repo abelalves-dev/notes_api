@@ -1,9 +1,5 @@
 import "reflect-metadata";
 
-import { UserGender } from "@utils/enums/userGender";
-import { UserType } from "@utils/enums/userType";
-import { validate, ValidationError } from "class-validator";
-
 import {
     UserAdminCreateInput,
     UserAdminFilterInput,
@@ -12,7 +8,10 @@ import {
     UserFilterInput,
     UserLoginInput,
     UserUpdateInput,
-} from "../UserInput";
+} from "@inputs/UserInput";
+import { UserGender } from "@utils/enums/userGender";
+import { UserType } from "@utils/enums/userType";
+import { validate, ValidationError } from "class-validator";
 
 type DtoConstructor<T extends object> = new () => T;
 

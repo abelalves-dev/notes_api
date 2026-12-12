@@ -1,9 +1,8 @@
 import "reflect-metadata";
 
+import { TaskCreateInput, TaskFilterInput, TaskUpdateInput } from "@inputs/TaskInput";
 import { TaskPriority } from "@utils/enums/taskPriority";
 import { validate, ValidationError } from "class-validator";
-
-import { TaskCreateInput, TaskFilterInput, TaskUpdateInput } from "../TaskInput";
 
 type DtoConstructor<T extends object> = new () => T;
 

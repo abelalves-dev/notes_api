@@ -18,12 +18,12 @@
         "paths": {
             "@config/*": ["./src/config/*"],
             "@controllers/*": ["./src/controllers/*"],
+            "@dtos/*": ["./src/dtos/*"],
             "@entities/*": ["./src/entities/*"],
+            "@inputs/*": ["./src/inputs/*"],
             "@middlewares/*": ["./src/middlewares/*"],
-            "@models/*": ["./src/models/*"],
             "@repositories/*": ["./src/repositories/*"],
             "@resolvers/*": ["./src/resolvers/*"],
-            "@routes/*": ["./src/routes/*"],
             "@server/*": ["./src/server/*"],
             "@utils/*": ["./src/utils/*"]
         }

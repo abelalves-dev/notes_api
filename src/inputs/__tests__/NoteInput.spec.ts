@@ -1,8 +1,7 @@
 import "reflect-metadata";
 
+import { NoteCreateInput, NoteFilterInput, NoteUpdateInput } from "@inputs/NoteInput";
 import { validate, ValidationError } from "class-validator";
-
-import { NoteCreateInput, NoteFilterInput, NoteUpdateInput } from "../NoteInput";
 
 type DtoConstructor<T extends object> = new () => T;
 
