@@ -21,7 +21,7 @@ import {
 export class User extends BaseEntity {
     @PrimaryGeneratedColumn("uuid") id: string;
 
-    @Column({ name: "full_name" })
+    @Column({ name: "full_name", length: 255 })
     fullName: string;
 
     @Column({ name: "gender", type: "enum", enum: UserGender })
@@ -33,10 +33,10 @@ export class User extends BaseEntity {
     @Column({ name: "username", length: 64 })
     username: string;
 
-    @Column({ name: "email", unique: true })
+    @Column({ name: "email", unique: true, length: 255 })
     email: string;
 
-    @Column({ name: "password" })
+    @Column({ name: "password", length: 100 })
     password: string;
 
     @Column({ name: "user_type", type: "enum", enum: UserType })
