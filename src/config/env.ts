@@ -13,6 +13,9 @@ export interface EnvConfig {
         database: string;
         synchronize: boolean;
     };
+    passwd: {
+        salt: number;
+    };
 }
 
 export const env: EnvConfig = {
@@ -27,5 +30,8 @@ export const env: EnvConfig = {
         password: process.env.DB_PASSWORD ?? "postgres",
         database: process.env.DB_NAME ?? "notes_api",
         synchronize: process.env.DB_SYNCHRONIZE === "true",
+    },
+    passwd: {
+        salt: Number(process.env.SALT ?? 0),
     },
 };
