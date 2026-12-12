@@ -16,6 +16,11 @@ export interface EnvConfig {
     passwd: {
         salt: number;
     };
+    mfa: {
+        digits: number;
+        period: number;
+        algorithm: string;
+    };
 }
 
 export const env: EnvConfig = {
@@ -33,5 +38,10 @@ export const env: EnvConfig = {
     },
     passwd: {
         salt: Number(process.env.SALT ?? 0),
+    },
+    mfa: {
+        digits: Number(process.env.MFA_DIGITS ?? 6),
+        period: Number(process.env.MFA_PERIOD ?? 30),
+        algorithm: process.env.MFA_ALGORITHM ?? "SHA1",
     },
 };
