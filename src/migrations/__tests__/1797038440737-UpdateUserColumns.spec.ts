@@ -98,7 +98,7 @@ describe("UpdateUserColumns1797038440737", () => {
 
             const emailChangeOrder =
                 queryRunner.changeColumn.mock.invocationCallOrder[
-                changedColumns().findIndex(([, oldColumn]) => oldColumn === "email")
+                    changedColumns().findIndex(([, oldColumn]) => oldColumn === "email")
                 ];
             const createIndexOrder = queryRunner.createIndex.mock.invocationCallOrder[0];
 

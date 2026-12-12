@@ -240,7 +240,10 @@ describe("UserInput", () => {
         });
 
         it("rejects a password containing whitespace", async () => {
-            const input = buildDto(UserLoginInput, { username: "john_doe", password: "secret 123" });
+            const input = buildDto(UserLoginInput, {
+                username: "john_doe",
+                password: "secret 123",
+            });
 
             const errors = await validateDto(input);
 
