@@ -2,6 +2,7 @@ import http from "node:http";
 
 import { expressMiddleware } from "@as-integrations/express5";
 import { createApolloServer } from "@server/apolloServer";
+import { buildContext } from "@server/context";
 import cors from "cors";
 import express from "express";
 
@@ -12,7 +13,12 @@ const apolloServer = createApolloServer(httpServer);
 async function main(): Promise<void> {
     await apolloServer.start();
 
-    app.use("/graphql", cors(), express.json(), expressMiddleware(apolloServer));
+    app.use(
+        "/graphql",
+        cors(),
+        express.json(),
+        expressMiddleware(apolloServer, { context: buildContext }),
+    );
 
     await new Promise<void>((resolve) => httpServer.listen(4000, resolve));
 
