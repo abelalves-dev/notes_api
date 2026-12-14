@@ -1,7 +1,9 @@
 import {
     USER_DELETE_FAILED,
+    USER_DELETE_SUCCESS,
     USER_LOGGED_OUT,
     USER_LOGIN_FAILED,
+    USER_NOT_AUTHORIZED,
     USER_NOT_FOUND,
     USER_REGISTER_FAILED,
     USER_UPDATE_FAILED,
@@ -11,7 +13,7 @@ import { toUserDTO, UserDTO } from "@dtos/UserDTO";
 import { User } from "@entities/User";
 import { UserCreateInput, UserLoginInput, UserUpdateInput } from "@inputs/UserInput";
 import { type GraphQLContext } from "@middlewares/context/GraphQLContext";
-import { NoteContext, noteContext } from "@middlewares/context/NoteContext";
+import { noteContext } from "@middlewares/context/NoteContext";
 import { clearRefreshTokenCookie } from "@middlewares/httponly/clearRefreshTokenCookie";
 import { clearTokenCookie } from "@middlewares/httponly/clearTokenCookie";
 import { getRefreshTokenCookie } from "@middlewares/httponly/getRefreshTokenCookie";
@@ -104,55 +106,59 @@ export class UserResolver {
     }
 
     @Authorized("BASIC", "PREMIUM")
-    @Mutation()
+    @Mutation(() => UserDTO)
     async userUpdateProfile(
-        @Ctx() context: NoteContext,
-        @Ctx() { res }: GraphQLContext,
+        @Ctx() { user, res }: GraphQLContext,
         @Arg("input") input: UserUpdateInput,
     ): Promise<UserDTO> {
-        return await noteContext(context, async (em) => {
-            try {
-                const user = await em.findOneOrFail(User, { where: { id: context.id } });
+        if (!user) throw new Error(USER_NOT_AUTHORIZED);
 
-                Object.assign(user, input);
+        const update = { ...input };
 
-                await user.save();
+        if (update.password) update.password = await hashPassword(update.password);
 
-                this.setAccessTokenCookie(user, res);
+        try {
+            return await noteContext({ id: user.id }, async (em) => {
+                const entity = await em.findOneOrFail(User, { where: { id: user.id } });
 
-                return toUserDTO(user);
-            } catch (error) {
-                console.error(error);
+                Object.assign(entity, update);
 
-                throw new Error(USER_UPDATE_FAILED);
-            }
-        });
+                await em.save(entity);
+
+                this.setAccessTokenCookie(entity, res);
+
+                return toUserDTO(entity);
+            });
+        } catch (error) {
+            console.error(error);
+
+            throw new Error(USER_UPDATE_FAILED);
+        }
     }
 
-    @Authorized("BASIC", "PREMIUM")
-    @Mutation()
-    async userDeleteProfile(
-        @Ctx() context: NoteContext,
-        @Ctx() { res, req }: GraphQLContext,
-    ): Promise<MessageDTO> {
-        return await noteContext(context, async (em) => {
-            try {
-                const user = await em.findOneOrFail(User, { where: { id: context.id } });
+    @Authorized()
+    @Mutation(() => MessageDTO)
+    async userDeleteProfile(@Ctx() { user, req, res }: GraphQLContext): Promise<MessageDTO> {
+        if (!user) throw new Error(USER_NOT_AUTHORIZED);
 
-                await user.softRemove();
+        try {
+            await noteContext({ id: user.id }, async (em) => {
+                const entity = await em.findOneOrFail(User, { where: { id: user.id } });
 
-                await revokeRefreshToken(getRefreshTokenCookie(req));
+                await em.softRemove(entity);
+            });
+        } catch (error) {
+            console.error(error);
 
-                clearTokenCookie(res);
-                clearRefreshTokenCookie(res);
+            throw new Error(USER_DELETE_FAILED);
+        }
 
-                return { message: "User removed." };
-            } catch (error) {
-                console.error(error);
+        await revokeRefreshToken(getRefreshTokenCookie(req));
 
-                throw new Error(USER_DELETE_FAILED);
-            }
-        });
+        clearTokenCookie(res);
+        clearRefreshTokenCookie(res);
+
+        return { message: USER_DELETE_SUCCESS };
     }
 
     private setAccessTokenCookie(user: User, res: Response): void {
