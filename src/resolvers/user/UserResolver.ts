@@ -43,7 +43,7 @@ export class UserResolver {
         };
     }
 
-    @Mutation()
+    @Mutation(() => UserDTO)
     async createUser(
         @Arg("input") input: UserCreateInput,
         @Ctx() { res }: GraphQLContext,
