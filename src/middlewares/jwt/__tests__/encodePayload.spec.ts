@@ -1,13 +1,13 @@
 import { env } from "@config/env";
 import { UserType } from "@utils/enums/userType";
-import { verify } from "jsonwebtoken";
+import { decode, verify } from "jsonwebtoken";
 
 import { type NoteContext } from "../../context/NoteContext";
 import { decodeToken } from "../decodeToken";
 import { encodePayload } from "../encodePayload";
 
 jest.mock("@config/env", () => ({
-    env: { jwt: { secret: "test-secret" } },
+    env: { jwt: { secret: "test-secret", expiresIn: 3600 } },
 }));
 
 const context: NoteContext = {
@@ -46,5 +46,13 @@ describe("encodePayload", () => {
         const token = encodePayload(context);
 
         expect(() => verify(token, "another-secret")).toThrow();
+    });
+
+    it("expires the token in the configured duration", () => {
+        const token = encodePayload(context);
+
+        const payload = decode(token) as { exp: number; iat: number };
+
+        expect(payload.exp - payload.iat).toBe(3600);
     });
 });
