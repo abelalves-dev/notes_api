@@ -1,4 +1,4 @@
 import { MeResolver } from "@resolvers/me/MeResolver";
-import type { NonEmptyArray } from "type-graphql";
+import { UserResolver } from "@resolvers/user/UserResolver";
 
-export const resolvers: NonEmptyArray<typeof MeResolver> = [MeResolver];
+export const resolvers = [MeResolver, UserResolver] as const;

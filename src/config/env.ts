@@ -2,6 +2,7 @@ import "dotenv/config";
 
 export interface EnvConfig {
     nodeEnv: string;
+    clientOrigin: string;
     jwt: {
         secret: string;
     };
@@ -25,6 +26,7 @@ export interface EnvConfig {
 
 export const env: EnvConfig = {
     nodeEnv: process.env.NODE_ENV ?? "development",
+    clientOrigin: process.env.CLIENT_ORIGIN ?? "http://localhost:3000",
     jwt: {
         secret: process.env.JWT_SECRET ?? "",
     },

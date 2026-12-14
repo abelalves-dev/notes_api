@@ -64,4 +64,16 @@ describe("setTokenCookie", () => {
             expect.objectContaining({ secure: true }),
         );
     });
+
+    it("allows cross-site cookies in production", () => {
+        env.nodeEnv = "production";
+
+        setTokenCookie(res as unknown as Response, "token-value");
+
+        expect(res.cookie).toHaveBeenCalledWith(
+            "accessToken",
+            "token-value",
+            expect.objectContaining({ sameSite: "none" }),
+        );
+    });
 });

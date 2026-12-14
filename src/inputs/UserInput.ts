@@ -84,20 +84,20 @@ export class UserUpdateInput {
 
 @InputType()
 export class UserLoginInput {
-    @Field(() => String, { nullable: true })
+    @Field(() => String)
     @MinLength(2, { message: "Useraname must be at least 2 characters." })
     @MaxLength(255, { message: "Username cannot be greater than 255 characters." })
     @IsUsernameOrEmail({ message: "Value must be a valid username or email." })
-    username?: string;
+    username: string;
 
-    @Field(() => String, { nullable: true })
+    @Field(() => String)
     @MaxLength(20, { message: "Password cannot be greater than 20 characters." })
     @NotContains(" ", { message: "Password whitespace not allowed." })
-    password?: string;
+    password: string;
 }
 
 @InputType()
-export class UserFilterInput {
+export class UserAdminFilterInput {
     @Field(() => Int, { nullable: true })
     @IsOptional()
     @IsInt({ message: "Limit must be an integer." })
@@ -135,6 +135,11 @@ export class UserFilterInput {
     @MaxLength(255, { message: "Email cannot be greater than 255 characters." })
     @IsEmail(undefined, { message: "Email must be valid." })
     email?: string;
+
+    @Field(() => UserType, { nullable: true })
+    @IsOptional()
+    @IsEnum(UserType, { message: "UserType must be a valid option: ADMIN, BASIC, PREMIUM." })
+    typeUser?: UserType;
 }
 
 @InputType()
@@ -146,14 +151,6 @@ export class UserAdminCreateInput extends UserCreateInput {
 
 @InputType()
 export class UserAdminUpdateInput extends UserUpdateInput {
-    @Field(() => UserType, { nullable: true })
-    @IsOptional()
-    @IsEnum(UserType, { message: "UserType must be a valid option: ADMIN, BASIC, PREMIUM." })
-    typeUser?: UserType;
-}
-
-@InputType()
-export class UserAdminFilterInput extends UserFilterInput {
     @Field(() => UserType, { nullable: true })
     @IsOptional()
     @IsEnum(UserType, { message: "UserType must be a valid option: ADMIN, BASIC, PREMIUM." })
