@@ -1,15 +1,17 @@
 import {
+    USER_DELETE_FAILED,
     USER_LOGGED_OUT,
-    USER_LOGIN_ERROR,
+    USER_LOGIN_FAILED,
     USER_NOT_FOUND,
-    USER_REGISTER_ERRROR,
+    USER_REGISTER_FAILED,
+    USER_UPDATE_FAILED,
 } from "@config/constatns";
 import { MessageDTO } from "@dtos/MessageDTO";
 import { toUserDTO, UserDTO } from "@dtos/UserDTO";
 import { User } from "@entities/User";
-import { UserCreateInput, UserLoginInput } from "@inputs/UserInput";
+import { UserCreateInput, UserLoginInput, UserUpdateInput } from "@inputs/UserInput";
 import { type GraphQLContext } from "@middlewares/context/GraphQLContext";
-import { noteContext } from "@middlewares/context/NoteContext";
+import { NoteContext, noteContext } from "@middlewares/context/NoteContext";
 import { clearRefreshTokenCookie } from "@middlewares/httponly/clearRefreshTokenCookie";
 import { clearTokenCookie } from "@middlewares/httponly/clearTokenCookie";
 import { getRefreshTokenCookie } from "@middlewares/httponly/getRefreshTokenCookie";
@@ -24,7 +26,7 @@ import {
 import { UserType } from "@utils/enums/userType";
 import { comparePassword, hashPassword } from "@utils/password/passwordUtils";
 import type { Response } from "express";
-import { Arg, Ctx, Mutation, Resolver } from "type-graphql";
+import { Arg, Authorized, Ctx, Mutation, Resolver } from "type-graphql";
 
 @Resolver()
 export class UserResolver {
@@ -40,7 +42,7 @@ export class UserResolver {
         if (!user) throw new Error(USER_NOT_FOUND);
 
         if (!(await comparePassword(user.password, input.password)))
-            throw new Error(USER_LOGIN_ERROR);
+            throw new Error(USER_LOGIN_FAILED);
 
         await this.startSession(user, res);
 
@@ -74,7 +76,7 @@ export class UserResolver {
     }
 
     @Mutation(() => UserDTO)
-    async createUser(
+    async userCreate(
         @Arg("input") input: UserCreateInput,
         @Ctx() { res }: GraphQLContext,
     ): Promise<UserDTO> {
@@ -97,8 +99,60 @@ export class UserResolver {
         } catch (error) {
             console.error(error);
 
-            throw new Error(USER_REGISTER_ERRROR);
+            throw new Error(USER_REGISTER_FAILED);
         }
+    }
+
+    @Authorized("BASIC", "PREMIUM")
+    @Mutation()
+    async userUpdateProfile(
+        @Ctx() context: NoteContext,
+        @Ctx() { res }: GraphQLContext,
+        @Arg("input") input: UserUpdateInput,
+    ): Promise<UserDTO> {
+        return await noteContext(context, async (em) => {
+            try {
+                const user = await em.findOneOrFail(User, { where: { id: context.id } });
+
+                Object.assign(user, input);
+
+                await user.save();
+
+                this.setAccessTokenCookie(user, res);
+
+                return toUserDTO(user);
+            } catch (error) {
+                console.error(error);
+
+                throw new Error(USER_UPDATE_FAILED);
+            }
+        });
+    }
+
+    @Authorized("BASIC", "PREMIUM")
+    @Mutation()
+    async userDeleteProfile(
+        @Ctx() context: NoteContext,
+        @Ctx() { res, req }: GraphQLContext,
+    ): Promise<MessageDTO> {
+        return await noteContext(context, async (em) => {
+            try {
+                const user = await em.findOneOrFail(User, { where: { id: context.id } });
+
+                await user.softRemove();
+
+                await revokeRefreshToken(getRefreshTokenCookie(req));
+
+                clearTokenCookie(res);
+                clearRefreshTokenCookie(res);
+
+                return { message: "User removed." };
+            } catch (error) {
+                console.error(error);
+
+                throw new Error(USER_DELETE_FAILED);
+            }
+        });
     }
 
     private setAccessTokenCookie(user: User, res: Response): void {
