@@ -1,3 +1,4 @@
+import { type User } from "@entities/User";
 import { UserGender } from "@utils/enums/userGender";
 import { UserType } from "@utils/enums/userType";
 import { Field, ObjectType } from "type-graphql";
@@ -21,4 +22,15 @@ export class UserDTO {
 
     @Field(() => UserType)
     typeUser: UserType;
+}
+
+export function toUserDTO(user: User): UserDTO {
+    return {
+        fullName: user.fullName,
+        gender: user.gender,
+        dateBirth: user.dateBirth.toDateString(),
+        username: user.username,
+        email: user.email,
+        typeUser: user.typeUser,
+    };
 }

@@ -1,6 +1,7 @@
 import "dotenv/config";
 
 const DEFAULT_TOKEN_EXPIRATION = "1h";
+const DEFAULT_REFRESH_EXPIRATION = "7d";
 
 const SECONDS_PER_UNIT: Record<string, number> = {
     s: 1,
@@ -26,6 +27,8 @@ export interface EnvConfig {
     jwt: {
         secret: string;
         expiresIn: number;
+        refreshSecret: string;
+        refreshExpiresIn: number;
     };
     db: {
         host: string;
@@ -51,6 +54,10 @@ export const env: EnvConfig = {
     jwt: {
         secret: process.env.JWT_SECRET ?? "",
         expiresIn: parseExpiresIn(process.env.JWT_EXPIRES_IN ?? DEFAULT_TOKEN_EXPIRATION),
+        refreshSecret: process.env.JWT_REFRESH_SECRET ?? process.env.JWT_SECRET ?? "",
+        refreshExpiresIn: parseExpiresIn(
+            process.env.JWT_REFRESH_EXPIRES_IN ?? DEFAULT_REFRESH_EXPIRATION,
+        ),
     },
     db: {
         host: process.env.DB_HOST ?? "localhost",
