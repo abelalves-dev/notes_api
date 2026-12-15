@@ -9,6 +9,7 @@ import {
     UserAdminFilterInput,
     UserAdminUpdateInput,
     UserCreateInput,
+    UserForgotPassword,
     UserLoginInput,
     UserUpdateInput,
 } from "../UserInput";
@@ -258,6 +259,35 @@ describe("UserInput", () => {
             const errors = await validateDto(input);
 
             expect(errorProperties(errors)).toEqual(["password"]);
+        });
+    });
+
+    describe("UserForgotPassword", () => {
+        it("accepts a valid email and a six-digit MFA code", async () => {
+            const input = buildDto(UserForgotPassword, {
+                email: "john@example.com",
+                codeMfa: "123456",
+            });
+
+            await expect(validateDto(input)).resolves.toHaveLength(0);
+        });
+
+        it("rejects an invalid email", async () => {
+            const input = buildDto(UserForgotPassword, {
+                email: "john@",
+                codeMfa: "123456",
+            });
+
+            expect(errorProperties(await validateDto(input))).toEqual(["email"]);
+        });
+
+        it.each(["abcdef", "12a456", "123"])("rejects the invalid MFA code %s", async (codeMfa) => {
+            const input = buildDto(UserForgotPassword, {
+                email: "john@example.com",
+                codeMfa,
+            });
+
+            expect(errorProperties(await validateDto(input))).toEqual(["codeMfa"]);
         });
     });
 

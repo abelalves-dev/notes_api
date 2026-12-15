@@ -6,8 +6,10 @@ import {
     IsEmail,
     IsEnum,
     IsInt,
+    IsNumberString,
     IsOptional,
     IsUUID,
+    Length,
     MaxLength,
     MinLength,
     NotContains,
@@ -94,6 +96,19 @@ export class UserLoginInput {
     @MaxLength(20, { message: "Password cannot be greater than 20 characters." })
     @NotContains(" ", { message: "Password whitespace not allowed." })
     password: string;
+}
+
+@InputType()
+export class UserForgotPassword {
+    @Field(() => String)
+    @MaxLength(255, { message: "Email cannot be greater than 255 characters." })
+    @IsEmail(undefined, { message: "Email must be valid." })
+    email: string;
+
+    @Field(() => String)
+    @IsNumberString({ no_symbols: true }, { message: "Code MFA must be a numeric string." })
+    @Length(6, 6, { message: "Code MFA has exactly 6 digits." })
+    codeMfa: string;
 }
 
 @InputType()

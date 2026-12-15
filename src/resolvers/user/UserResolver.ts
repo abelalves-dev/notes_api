@@ -8,10 +8,16 @@ import {
     USER_REGISTER_FAILED,
     USER_UPDATE_FAILED,
 } from "@config/constatns";
+import { verifyMfa } from "@config/mfa/verifyMfa";
 import { MessageDTO } from "@dtos/MessageDTO";
 import { toUserDTO, UserDTO } from "@dtos/UserDTO";
 import { User } from "@entities/User";
-import { UserCreateInput, UserLoginInput, UserUpdateInput } from "@inputs/UserInput";
+import {
+    UserCreateInput,
+    UserForgotPassword,
+    UserLoginInput,
+    UserUpdateInput,
+} from "@inputs/UserInput";
 import { type GraphQLContext } from "@middlewares/context/GraphQLContext";
 import { noteContext } from "@middlewares/context/NoteContext";
 import { clearRefreshTokenCookie } from "@middlewares/httponly/clearRefreshTokenCookie";
@@ -51,6 +57,7 @@ export class UserResolver {
         return toUserDTO(user);
     }
 
+    @Authorized()
     @Mutation(() => MessageDTO)
     async userLogout(@Ctx() { req, res }: GraphQLContext): Promise<MessageDTO> {
         await revokeRefreshToken(getRefreshTokenCookie(req));
@@ -61,6 +68,29 @@ export class UserResolver {
         return { message: USER_LOGGED_OUT };
     }
 
+    @Mutation(() => UserDTO)
+    async userForgotPassword(
+        @Arg("input") input: UserForgotPassword,
+        @Ctx() { res }: GraphQLContext,
+    ): Promise<UserDTO> {
+        const user = await User.findOne({ where: { email: input.email } });
+
+        if (!user) throw new Error(USER_NOT_AUTHORIZED);
+
+        const passGateway = (
+            !user?.twoFactorEnabled
+            || !user?.twoFactorSecret
+            || !verifyMfa({ codeMfa: input.codeMfa, secret: user?.twoFactorSecret })
+        );
+
+        if (!passGateway) throw new Error(USER_NOT_AUTHORIZED);
+
+        await this.startSession(user, res);
+
+        return toUserDTO(user);
+    }
+
+    @Authorized()
     @Mutation(() => UserDTO)
     async refreshToken(@Ctx() { req, res }: GraphQLContext): Promise<UserDTO> {
         const { userId, refreshToken } = await rotateRefreshToken(getRefreshTokenCookie(req));
@@ -80,7 +110,6 @@ export class UserResolver {
     @Mutation(() => UserDTO)
     async userCreate(
         @Arg("input") input: UserCreateInput,
-        @Ctx() { res }: GraphQLContext,
     ): Promise<UserDTO> {
         try {
             const hashed = await hashPassword(input.password);
@@ -94,8 +123,6 @@ export class UserResolver {
                 password: hashed,
                 typeUser: UserType.BASIC,
             });
-
-            await this.startSession(user, res);
 
             return toUserDTO(user);
         } catch (error) {
