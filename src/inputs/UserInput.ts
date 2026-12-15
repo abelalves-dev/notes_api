@@ -171,3 +171,11 @@ export class UserAdminUpdateInput extends UserUpdateInput {
     @IsEnum(UserType, { message: "UserType must be a valid option: ADMIN, BASIC, PREMIUM." })
     typeUser?: UserType;
 }
+
+@InputType()
+export class UserMFACode {
+    @Field(() => String)
+    @Length(6, 6, { message: "Code MFA must be exactly 6 characteres." })
+    @IsNumberString({ no_symbols: true }, { message: "Code MFA must be an integer sequence." })
+    codeMfa: string;
+}

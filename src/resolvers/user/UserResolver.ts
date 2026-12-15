@@ -77,11 +77,10 @@ export class UserResolver {
 
         if (!user) throw new Error(USER_NOT_AUTHORIZED);
 
-        const passGateway = (
-            !user?.twoFactorEnabled
-            || !user?.twoFactorSecret
-            || !verifyMfa({ codeMfa: input.codeMfa, secret: user?.twoFactorSecret })
-        );
+        const passGateway =
+            !user?.twoFactorEnabled ||
+            !user?.twoFactorSecret ||
+            !verifyMfa({ codeMfa: input.codeMfa, secret: user?.twoFactorSecret });
 
         if (!passGateway) throw new Error(USER_NOT_AUTHORIZED);
 
@@ -108,9 +107,7 @@ export class UserResolver {
     }
 
     @Mutation(() => UserDTO)
-    async userCreate(
-        @Arg("input") input: UserCreateInput,
-    ): Promise<UserDTO> {
+    async userCreate(@Arg("input") input: UserCreateInput): Promise<UserDTO> {
         try {
             const hashed = await hashPassword(input.password);
 

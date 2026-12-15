@@ -11,6 +11,7 @@ import {
     UserCreateInput,
     UserForgotPassword,
     UserLoginInput,
+    UserMFACode,
     UserUpdateInput,
 } from "../UserInput";
 
@@ -289,6 +290,29 @@ describe("UserInput", () => {
 
             expect(errorProperties(await validateDto(input))).toEqual(["codeMfa"]);
         });
+    });
+
+    describe("UserMFACode", () => {
+        it("accepts a six-digit code", async () => {
+            const input = buildDto(UserMFACode, { codeMfa: "123456" });
+
+            await expect(validateDto(input)).resolves.toHaveLength(0);
+        });
+
+        it.each(["abcdef", "12a456"])("rejects a non-numeric code %s", async (codeMfa) => {
+            const input = buildDto(UserMFACode, { codeMfa });
+
+            expect(errorProperties(await validateDto(input))).toEqual(["codeMfa"]);
+        });
+
+        it.each(["", "123", "1234567"])(
+            "rejects a code without exactly six digits (%p)",
+            async (codeMfa) => {
+                const input = buildDto(UserMFACode, { codeMfa });
+
+                expect(errorProperties(await validateDto(input))).toEqual(["codeMfa"]);
+            },
+        );
     });
 
     describe("UserAdminFilterInput", () => {
