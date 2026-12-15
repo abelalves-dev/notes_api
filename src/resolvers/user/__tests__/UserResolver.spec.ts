@@ -9,6 +9,7 @@ import {
     USER_NOT_AUTHORIZED,
     USER_NOT_FOUND,
     USER_REGISTER_FAILED,
+    USER_TOO_MANY_ATTEMPTS,
     USER_UPDATE_FAILED,
 } from "@config/constatns";
 import { UserGender } from "@utils/enums/userGender";
@@ -102,6 +103,7 @@ jest.mock("@middlewares/jwt/decodeMfaSetupToken", () => ({
 import { User } from "@entities/User";
 import type { GraphQLContext } from "@middlewares/context/GraphQLContext";
 import { UserResolver } from "@resolvers/user/UserResolver";
+import { resetAuthRateLimiters } from "@utils/rateLimit/authRateLimiters";
 
 const ID = "f47ac10b-58cc-4372-a567-0e02b2c3d479";
 
@@ -134,7 +136,7 @@ function expectedDto(user: User) {
 
 function makeContext(user?: { id: string; fullName: string; typeUser: UserType }): GraphQLContext {
     return {
-        req: { headers: {} } as unknown as Request,
+        req: { headers: {}, ip: "127.0.0.1" } as unknown as Request,
         res: { cookie: jest.fn(), clearCookie: jest.fn() } as unknown as Response,
         ...(user ? { user } : {}),
     };
@@ -162,6 +164,7 @@ describe("UserResolver", () => {
 
     beforeEach(() => {
         resolver = new UserResolver();
+        resetAuthRateLimiters();
         jest.spyOn(User, "findOne").mockImplementation(
             (...args: unknown[]) => userFindOne(...args) as never,
         );
@@ -282,6 +285,40 @@ describe("UserResolver", () => {
             ).rejects.toThrow(USER_LOGIN_FAILED);
             expect(issueRefreshToken).not.toHaveBeenCalled();
         });
+
+        it("blocks excessive failed logins", async () => {
+            userFindOne.mockResolvedValue(makeUser());
+            comparePassword.mockResolvedValue(false);
+            const context = makeContext();
+            const input = { username: "john.doe", password: "wrong" };
+
+            for (let attempt = 0; attempt < 5; attempt += 1) {
+                await expect(resolver.userLogin(input, context)).rejects.toThrow(USER_LOGIN_FAILED);
+            }
+
+            comparePassword.mockClear();
+
+            await expect(resolver.userLogin(input, context)).rejects.toThrow(
+                USER_TOO_MANY_ATTEMPTS,
+            );
+            expect(comparePassword).not.toHaveBeenCalled();
+        });
+
+        it("blocks username spraying from the same IP", async () => {
+            userFindOne.mockResolvedValue(null);
+            const context = makeContext();
+
+            for (let attempt = 0; attempt < 20; attempt += 1) {
+                await expect(
+                    resolver.userLogin({ username: `user${attempt}`, password: "wrong" }, context),
+                ).rejects.toThrow(USER_NOT_FOUND);
+            }
+
+            await expect(
+                resolver.userLogin({ username: "another", password: "wrong" }, context),
+            ).rejects.toThrow(USER_TOO_MANY_ATTEMPTS);
+            expect(userFindOne).toHaveBeenCalledTimes(20);
+        });
     });
 
     describe("userLogout", () => {
@@ -332,6 +369,25 @@ describe("UserResolver", () => {
             );
             expect(setTokenCookie).not.toHaveBeenCalled();
             expect(issueRefreshToken).not.toHaveBeenCalled();
+        });
+
+        it("blocks excessive failed recovery attempts", async () => {
+            userFindOne.mockResolvedValue(makeUser());
+            verifyMfa.mockReturnValue(false);
+            const context = makeContext();
+
+            for (let attempt = 0; attempt < 5; attempt += 1) {
+                await expect(resolver.userForgotPassword(input, context)).rejects.toThrow(
+                    USER_NOT_AUTHORIZED,
+                );
+            }
+
+            verifyMfa.mockClear();
+
+            await expect(resolver.userForgotPassword(input, context)).rejects.toThrow(
+                USER_TOO_MANY_ATTEMPTS,
+            );
+            expect(verifyMfa).not.toHaveBeenCalled();
         });
     });
 
@@ -477,7 +533,7 @@ describe("UserResolver", () => {
             const user = makeUser({ twoFactorEnabled: false });
             mockEntityManager(user);
 
-            await expect(resolver.userConfirmMfaSetup(input)).resolves.toEqual({
+            await expect(resolver.userConfirmMfaSetup(input, makeContext())).resolves.toEqual({
                 message: USER_MFA_ENABLED,
             });
 
@@ -494,7 +550,9 @@ describe("UserResolver", () => {
                 throw new Error(USER_NOT_AUTHORIZED);
             });
 
-            await expect(resolver.userConfirmMfaSetup(input)).rejects.toThrow(USER_NOT_AUTHORIZED);
+            await expect(resolver.userConfirmMfaSetup(input, makeContext())).rejects.toThrow(
+                USER_NOT_AUTHORIZED,
+            );
             expect(noteContext).not.toHaveBeenCalled();
         });
 
@@ -505,14 +563,38 @@ describe("UserResolver", () => {
             mockEntityManager(user);
             verifyMfa.mockReturnValue(mfaValid);
 
-            await expect(resolver.userConfirmMfaSetup(input)).rejects.toThrow(USER_NOT_AUTHORIZED);
+            await expect(resolver.userConfirmMfaSetup(input, makeContext())).rejects.toThrow(
+                USER_NOT_AUTHORIZED,
+            );
             expect(emSave).not.toHaveBeenCalled();
         });
 
         it("throws USER_NOT_AUTHORIZED when the transaction fails", async () => {
             noteContext.mockRejectedValue(new Error("db down"));
 
-            await expect(resolver.userConfirmMfaSetup(input)).rejects.toThrow(USER_NOT_AUTHORIZED);
+            await expect(resolver.userConfirmMfaSetup(input, makeContext())).rejects.toThrow(
+                USER_NOT_AUTHORIZED,
+            );
+        });
+
+        it("blocks excessive failed setup attempts", async () => {
+            decodeMfaSetupToken.mockImplementation(() => {
+                throw new Error(USER_NOT_AUTHORIZED);
+            });
+            const context = makeContext();
+
+            for (let attempt = 0; attempt < 5; attempt += 1) {
+                await expect(resolver.userConfirmMfaSetup(input, context)).rejects.toThrow(
+                    USER_NOT_AUTHORIZED,
+                );
+            }
+
+            decodeMfaSetupToken.mockClear();
+
+            await expect(resolver.userConfirmMfaSetup(input, context)).rejects.toThrow(
+                USER_TOO_MANY_ATTEMPTS,
+            );
+            expect(decodeMfaSetupToken).not.toHaveBeenCalled();
         });
     });
 });

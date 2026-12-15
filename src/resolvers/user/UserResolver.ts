@@ -40,6 +40,22 @@ import {
 } from "@repositories/RefreshTokenRepository";
 import { UserType } from "@utils/enums/userType";
 import { comparePassword, hashPassword } from "@utils/password/passwordUtils";
+import {
+    assertRateAllowed,
+    forgotPasswordIpRateLimiter,
+    forgotPasswordKey,
+    forgotPasswordRateLimiter,
+    ipKey,
+    loginIpRateLimiter,
+    loginKey,
+    loginRateLimiter,
+    mfaSetupIpRateLimiter,
+    mfaSetupKey,
+    mfaSetupRateLimiter,
+    type RateGuard,
+    registerRateFailure,
+    resetRate,
+} from "@utils/rateLimit/authRateLimiters";
 import type { Response } from "express";
 import { Arg, Authorized, Ctx, Mutation, Resolver } from "type-graphql";
 
@@ -48,31 +64,64 @@ export class UserResolver {
     @Mutation(() => LoginResult)
     async userLogin(
         @Arg("input") input: UserLoginInput,
-        @Ctx() { res }: GraphQLContext,
+        @Ctx() { req, res }: GraphQLContext,
     ): Promise<LoginResult> {
+        const guards: RateGuard[] = [
+            { limiter: loginRateLimiter, key: loginKey(req, input.username) },
+            { limiter: loginIpRateLimiter, key: ipKey(req, "login") },
+        ];
+
+        assertRateAllowed(guards);
+
         const user = await User.findOne({
             where: [{ username: input.username }, { email: input.username }],
         });
 
-        if (!user) throw new Error(USER_NOT_FOUND);
+        if (!user) {
+            registerRateFailure(guards);
 
-        if (!(await comparePassword(user.password, input.password)))
+            throw new Error(USER_NOT_FOUND);
+        }
+
+        if (!(await comparePassword(user.password, input.password))) {
+            registerRateFailure(guards);
+
             throw new Error(USER_LOGIN_FAILED);
+        }
 
         if (user.twoFactorEnabled) {
-            if (!input.codeMfa || this.isMfaCodeInvalid(user, input.codeMfa))
+            if (!input.codeMfa || this.isMfaCodeInvalid(user, input.codeMfa)) {
+                registerRateFailure(guards);
+
                 throw new Error(USER_NOT_AUTHORIZED);
+            }
 
             await this.startSession(user, res);
+
+            resetRate(guards);
 
             return { user: toUserDTO(user) };
         }
 
-        return this.createMfaSetup(user);
+        const result = await this.createMfaSetup(user);
+
+        resetRate(guards);
+
+        return result;
     }
 
     @Mutation(() => MessageDTO)
-    async userConfirmMfaSetup(@Arg("input") input: UserMfaSetupConfirmInput): Promise<MessageDTO> {
+    async userConfirmMfaSetup(
+        @Arg("input") input: UserMfaSetupConfirmInput,
+        @Ctx() { req }: GraphQLContext,
+    ): Promise<MessageDTO> {
+        const guards: RateGuard[] = [
+            { limiter: mfaSetupRateLimiter, key: mfaSetupKey(req, input.setupToken) },
+            { limiter: mfaSetupIpRateLimiter, key: ipKey(req, "mfa-setup") },
+        ];
+
+        assertRateAllowed(guards);
+
         try {
             const userId = decodeMfaSetupToken(input.setupToken);
 
@@ -89,8 +138,12 @@ export class UserResolver {
                 await em.save(user);
             });
         } catch {
+            registerRateFailure(guards);
+
             throw new Error(USER_NOT_AUTHORIZED);
         }
+
+        resetRate(guards);
 
         return { message: USER_MFA_ENABLED };
     }
@@ -109,16 +162,31 @@ export class UserResolver {
     @Mutation(() => UserDTO)
     async userForgotPassword(
         @Arg("input") input: UserForgotPassword,
-        @Ctx() { res }: GraphQLContext,
+        @Ctx() { req, res }: GraphQLContext,
     ): Promise<UserDTO> {
-        const user = await User.findOne({ where: { email: input.email } });
+        const guards: RateGuard[] = [
+            { limiter: forgotPasswordRateLimiter, key: forgotPasswordKey(req, input.email) },
+            { limiter: forgotPasswordIpRateLimiter, key: ipKey(req, "forgot-password") },
+        ];
 
-        if (!user?.twoFactorEnabled || this.isMfaCodeInvalid(user, input.codeMfa))
+        assertRateAllowed(guards);
+
+        try {
+            const user = await User.findOne({ where: { email: input.email } });
+
+            if (!user?.twoFactorEnabled || this.isMfaCodeInvalid(user, input.codeMfa))
+                throw new Error(USER_NOT_AUTHORIZED);
+
+            await this.startSession(user, res);
+
+            resetRate(guards);
+
+            return toUserDTO(user);
+        } catch {
+            registerRateFailure(guards);
+
             throw new Error(USER_NOT_AUTHORIZED);
-
-        await this.startSession(user, res);
-
-        return toUserDTO(user);
+        }
     }
 
     @Authorized()
