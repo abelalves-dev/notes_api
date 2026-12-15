@@ -78,9 +78,9 @@ export class UserResolver {
 
         if (!user) throw new Error(USER_NOT_AUTHORIZED);
 
-        const passGateway = this.checkingMFACode(user, input.codeMfa);
+        const mfaFailed = this.checkingMFACode(user, input.codeMfa);
 
-        if (!passGateway) throw new Error(USER_NOT_AUTHORIZED);
+        if (mfaFailed) throw new Error(USER_NOT_AUTHORIZED);
 
         await this.startSession(user, res);
 
@@ -186,19 +186,20 @@ export class UserResolver {
     @Authorized()
     @Mutation()
     async verifyMFACode(
-        @Ctx() { user, res }: GraphQLContext,
+        @Ctx() { user, res: _res }: GraphQLContext,
         @Arg("input") input: UserMFACode,
     ): Promise<void> {
         if (!user) throw new Error(USER_NOT_FOUND);
 
         try {
-            const verify = await noteContext({ id: user.id }, async (em) => {
+            const mfaFailed = await noteContext({ id: user.id }, async (em) => {
                 const data = await em.findOneOrFail(User, {
                     where: { id: user.id },
                 });
 
                 return this.checkingMFACode(data, input.codeMfa);
             });
+            if (mfaFailed) throw new Error(USER_NOT_AUTHORIZED);
         } catch {
             throw new Error(USER_NOT_AUTHORIZED);
         }
