@@ -5,12 +5,24 @@ import { type MfaSecret } from "./InterfaceMfa";
 
 export const MFA_ISSUER = "Notes API";
 
-export function generateMfa(label: string, issuer: string = MFA_ISSUER): MfaSecret {
+export function generateMfa(
+    label: string,
+    issuer: string = MFA_ISSUER,
+    existingSecret?: string,
+): MfaSecret {
     if (!label.trim()) {
         throw new Error("MFA label is required.");
     }
 
-    const secret = new Secret({ size: 20 });
+    const normalizedSecret = existingSecret?.replace(/\s+/g, "");
+
+    if (existingSecret && !normalizedSecret) {
+        throw new Error("MFA secret is required.");
+    }
+
+    const secret = normalizedSecret
+        ? Secret.fromBase32(normalizedSecret)
+        : new Secret({ size: 20 });
     const totp = new TOTP({
         issuer,
         label,
