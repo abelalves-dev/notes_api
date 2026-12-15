@@ -16,6 +16,7 @@ import {
     UserCreateInput,
     UserForgotPassword,
     UserLoginInput,
+    UserMFACode,
     UserUpdateInput,
 } from "@inputs/UserInput";
 import { type GraphQLContext } from "@middlewares/context/GraphQLContext";
@@ -77,10 +78,7 @@ export class UserResolver {
 
         if (!user) throw new Error(USER_NOT_AUTHORIZED);
 
-        const passGateway =
-            !user?.twoFactorEnabled ||
-            !user?.twoFactorSecret ||
-            !verifyMfa({ codeMfa: input.codeMfa, secret: user?.twoFactorSecret });
+        const passGateway = this.checkingMFACode(user, input.codeMfa);
 
         if (!passGateway) throw new Error(USER_NOT_AUTHORIZED);
 
@@ -183,6 +181,35 @@ export class UserResolver {
         clearRefreshTokenCookie(res);
 
         return { message: USER_DELETE_SUCCESS };
+    }
+
+    @Authorized()
+    @Mutation()
+    async verifyMFACode(
+        @Ctx() { user, res }: GraphQLContext,
+        @Arg("input") input: UserMFACode,
+    ): Promise<void> {
+        if (!user) throw new Error(USER_NOT_FOUND);
+
+        try {
+            const verify = await noteContext({ id: user.id }, async (em) => {
+                const data = await em.findOneOrFail(User, {
+                    where: { id: user.id },
+                });
+
+                return this.checkingMFACode(data, input.codeMfa);
+            });
+        } catch {
+            throw new Error(USER_NOT_AUTHORIZED);
+        }
+    }
+
+    private checkingMFACode(user: User, codeMfa: string): boolean {
+        return (
+            !user?.twoFactorEnabled ||
+            !user?.twoFactorSecret ||
+            !verifyMfa({ codeMfa, secret: user?.twoFactorSecret })
+        );
     }
 
     private setAccessTokenCookie(user: User, res: Response): void {
