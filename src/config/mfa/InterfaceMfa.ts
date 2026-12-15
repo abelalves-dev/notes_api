@@ -9,7 +9,7 @@ export interface MfaQrCodeOptions {
 }
 
 export interface MfaVerifyOptions {
-    token: string;
+    codeMfa: string;
     secret: string;
     window?: number;
 }

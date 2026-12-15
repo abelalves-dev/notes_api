@@ -9,8 +9,10 @@ import {
     UserAdminFilterInput,
     UserAdminUpdateInput,
     UserCreateInput,
-    UserFilterInput,
+    UserForgotPassword,
     UserLoginInput,
+    UserMFACode,
+    UserMfaSetupConfirmInput,
     UserUpdateInput,
 } from "../UserInput";
 
@@ -260,17 +262,111 @@ describe("UserInput", () => {
 
             expect(errorProperties(errors)).toEqual(["password"]);
         });
+
+        it("accepts a six-digit MFA code", async () => {
+            const input = buildDto(UserLoginInput, {
+                username: "john_doe",
+                password: "secret123",
+                codeMfa: "123456",
+            });
+
+            await expect(validateDto(input)).resolves.toHaveLength(0);
+        });
+
+        it("rejects an invalid MFA code when provided", async () => {
+            const input = buildDto(UserLoginInput, {
+                username: "john_doe",
+                password: "secret123",
+                codeMfa: "12a456",
+            });
+
+            expect(errorProperties(await validateDto(input))).toEqual(["codeMfa"]);
+        });
     });
 
-    describe("UserFilterInput", () => {
+    describe("UserMfaSetupConfirmInput", () => {
+        const valid = { setupToken: "setup-token", codeMfa: "123456" };
+
+        it("accepts a token and a six-digit code", async () => {
+            await expect(
+                validateDto(buildDto(UserMfaSetupConfirmInput, valid)),
+            ).resolves.toHaveLength(0);
+        });
+
+        it("rejects an empty setup token", async () => {
+            const input = buildDto(UserMfaSetupConfirmInput, { ...valid, setupToken: "" });
+
+            expect(errorProperties(await validateDto(input))).toEqual(["setupToken"]);
+        });
+
+        it("rejects an invalid code", async () => {
+            const input = buildDto(UserMfaSetupConfirmInput, { ...valid, codeMfa: "123" });
+
+            expect(errorProperties(await validateDto(input))).toEqual(["codeMfa"]);
+        });
+    });
+
+    describe("UserForgotPassword", () => {
+        it("accepts a valid email and a six-digit MFA code", async () => {
+            const input = buildDto(UserForgotPassword, {
+                email: "john@example.com",
+                codeMfa: "123456",
+            });
+
+            await expect(validateDto(input)).resolves.toHaveLength(0);
+        });
+
+        it("rejects an invalid email", async () => {
+            const input = buildDto(UserForgotPassword, {
+                email: "john@",
+                codeMfa: "123456",
+            });
+
+            expect(errorProperties(await validateDto(input))).toEqual(["email"]);
+        });
+
+        it.each(["abcdef", "12a456", "123"])("rejects the invalid MFA code %s", async (codeMfa) => {
+            const input = buildDto(UserForgotPassword, {
+                email: "john@example.com",
+                codeMfa,
+            });
+
+            expect(errorProperties(await validateDto(input))).toEqual(["codeMfa"]);
+        });
+    });
+
+    describe("UserMFACode", () => {
+        it("accepts a six-digit code", async () => {
+            const input = buildDto(UserMFACode, { codeMfa: "123456" });
+
+            await expect(validateDto(input)).resolves.toHaveLength(0);
+        });
+
+        it.each(["abcdef", "12a456"])("rejects a non-numeric code %s", async (codeMfa) => {
+            const input = buildDto(UserMFACode, { codeMfa });
+
+            expect(errorProperties(await validateDto(input))).toEqual(["codeMfa"]);
+        });
+
+        it.each(["", "123", "1234567"])(
+            "rejects a code without exactly six digits (%p)",
+            async (codeMfa) => {
+                const input = buildDto(UserMFACode, { codeMfa });
+
+                expect(errorProperties(await validateDto(input))).toEqual(["codeMfa"]);
+            },
+        );
+    });
+
+    describe("UserAdminFilterInput", () => {
         it("accepts an empty input because every field is optional", async () => {
-            const input = buildDto(UserFilterInput, {});
+            const input = buildDto(UserAdminFilterInput, {});
 
             await expect(validateDto(input)).resolves.toHaveLength(0);
         });
 
         it("accepts a valid input", async () => {
-            const input = buildDto(UserFilterInput, {
+            const input = buildDto(UserAdminFilterInput, {
                 limit: 10,
                 offset: 0,
                 id: validId,
@@ -278,13 +374,14 @@ describe("UserInput", () => {
                 gender: UserGender.FEMALE,
                 username: "john_doe",
                 email: "john@example.com",
+                typeUser: UserType.ADMIN,
             });
 
             await expect(validateDto(input)).resolves.toHaveLength(0);
         });
 
         it("rejects a non-integer limit", async () => {
-            const input = buildDto(UserFilterInput, { limit: 1.5 });
+            const input = buildDto(UserAdminFilterInput, { limit: 1.5 });
 
             const errors = await validateDto(input);
 
@@ -292,7 +389,7 @@ describe("UserInput", () => {
         });
 
         it("rejects a non-integer offset", async () => {
-            const input = buildDto(UserFilterInput, { offset: "10" });
+            const input = buildDto(UserAdminFilterInput, { offset: "10" });
 
             const errors = await validateDto(input);
 
@@ -300,7 +397,7 @@ describe("UserInput", () => {
         });
 
         it("rejects an invalid uuid", async () => {
-            const input = buildDto(UserFilterInput, { id: "not-a-uuid" });
+            const input = buildDto(UserAdminFilterInput, { id: "not-a-uuid" });
 
             const errors = await validateDto(input);
 
@@ -308,7 +405,9 @@ describe("UserInput", () => {
         });
 
         it("rejects a uuid that is not version 4", async () => {
-            const input = buildDto(UserFilterInput, { id: "f47ac10b-58cc-1372-a567-0e02b2c3d479" });
+            const input = buildDto(UserAdminFilterInput, {
+                id: "f47ac10b-58cc-1372-a567-0e02b2c3d479",
+            });
 
             const errors = await validateDto(input);
 
@@ -320,8 +419,9 @@ describe("UserInput", () => {
             ["gender", "INVALID"],
             ["username", "John Doe"],
             ["email", "john@"],
+            ["typeUser", "INVALID"],
         ])("rejects the invalid %s", async (property, value) => {
-            const input = buildDto(UserFilterInput, { [property]: value });
+            const input = buildDto(UserAdminFilterInput, { [property]: value });
 
             const errors = await validateDto(input);
 
@@ -380,30 +480,6 @@ describe("UserInput", () => {
 
         it("rejects an invalid user type", async () => {
             const input = buildDto(UserAdminUpdateInput, { typeUser: "INVALID" });
-
-            const errors = await validateDto(input);
-
-            expect(errorProperties(errors)).toEqual(["typeUser"]);
-        });
-    });
-
-    describe("UserAdminFilterInput", () => {
-        it("accepts an empty input because every field is optional", async () => {
-            const input = buildDto(UserAdminFilterInput, {});
-
-            await expect(validateDto(input)).resolves.toHaveLength(0);
-        });
-
-        it("inherits the UserFilterInput validations", async () => {
-            const input = buildDto(UserAdminFilterInput, { id: "not-a-uuid" });
-
-            const errors = await validateDto(input);
-
-            expect(errorProperties(errors)).toEqual(["id"]);
-        });
-
-        it("rejects an invalid user type", async () => {
-            const input = buildDto(UserAdminFilterInput, { typeUser: "INVALID" });
 
             const errors = await validateDto(input);
 

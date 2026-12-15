@@ -1,6 +1,7 @@
 import http from "node:http";
 
 import { expressMiddleware } from "@as-integrations/express5";
+import { env } from "@config/env";
 import { createApolloServer } from "@server/apolloServer";
 import { buildContext } from "@server/context";
 import cors from "cors";
@@ -15,7 +16,7 @@ async function main(): Promise<void> {
 
     app.use(
         "/graphql",
-        cors(),
+        cors({ origin: env.clientOrigin, credentials: true }),
         express.json(),
         expressMiddleware(apolloServer, { context: buildContext }),
     );
