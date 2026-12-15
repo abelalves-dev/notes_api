@@ -5,6 +5,7 @@ import {
     USER_DELETE_SUCCESS,
     USER_LOGGED_OUT,
     USER_LOGIN_FAILED,
+    USER_MFA_ENABLED,
     USER_NOT_AUTHORIZED,
     USER_NOT_FOUND,
     USER_REGISTER_FAILED,
@@ -29,6 +30,14 @@ const clearTokenCookie = jest.fn();
 const clearRefreshTokenCookie = jest.fn();
 const getRefreshTokenCookie = jest.fn();
 const encodePayload = jest.fn();
+const generateMfa = jest.fn();
+const generateQRCode = jest.fn();
+const encodeMfaSetupToken = jest.fn();
+const decodeMfaSetupToken = jest.fn();
+const emFindOneOrFail = jest.fn();
+const emSave = jest.fn();
+const emSoftRemove = jest.fn();
+const emFindOneBy = jest.fn();
 
 jest.mock("type-graphql", () => {
     const actual = jest.requireActual<typeof import("type-graphql")>("type-graphql");
@@ -45,6 +54,13 @@ jest.mock("type-graphql", () => {
 
 jest.mock("@config/mfa/verifyMfa", () => ({
     verifyMfa: (...args: unknown[]) => verifyMfa(...args),
+}));
+jest.mock("@config/mfa/generateMfa", () => ({
+    MFA_ISSUER: "Notes API",
+    generateMfa: (...args: unknown[]) => generateMfa(...args),
+}));
+jest.mock("@config/mfa/generateQRCode", () => ({
+    generateQRCode: (...args: unknown[]) => generateQRCode(...args),
 }));
 jest.mock("@utils/password/passwordUtils", () => ({
     comparePassword: (...args: unknown[]) => comparePassword(...args),
@@ -75,6 +91,12 @@ jest.mock("@middlewares/httponly/getRefreshTokenCookie", () => ({
 }));
 jest.mock("@middlewares/jwt/encodePayload", () => ({
     encodePayload: (...args: unknown[]) => encodePayload(...args),
+}));
+jest.mock("@middlewares/jwt/encodeMfaSetupToken", () => ({
+    encodeMfaSetupToken: (...args: unknown[]) => encodeMfaSetupToken(...args),
+}));
+jest.mock("@middlewares/jwt/decodeMfaSetupToken", () => ({
+    decodeMfaSetupToken: (...args: unknown[]) => decodeMfaSetupToken(...args),
 }));
 
 import { User } from "@entities/User";
@@ -119,13 +141,17 @@ function makeContext(user?: { id: string; fullName: string; typeUser: UserType }
 }
 
 function mockEntityManager(entity: User | null): void {
+    emFindOneOrFail.mockResolvedValue(entity);
+    emSave.mockResolvedValue(entity);
+    emSoftRemove.mockResolvedValue(entity);
+    emFindOneBy.mockResolvedValue(entity);
     noteContext.mockImplementation((_context, run: (em: unknown) => unknown) =>
         Promise.resolve(
             run({
-                findOneOrFail: jest.fn().mockResolvedValue(entity),
-                save: jest.fn().mockResolvedValue(entity),
-                softRemove: jest.fn().mockResolvedValue(entity),
-                getRepository: () => ({ findOneBy: jest.fn().mockResolvedValue(entity) }),
+                findOneOrFail: emFindOneOrFail,
+                save: emSave,
+                softRemove: emSoftRemove,
+                getRepository: () => ({ findOneBy: emFindOneBy }),
             }),
         ),
     );
@@ -150,22 +176,30 @@ describe("UserResolver", () => {
         hashPassword.mockResolvedValue("hashed");
         rotateRefreshToken.mockResolvedValue({ userId: ID, refreshToken: "rotated" });
         revokeRefreshToken.mockResolvedValue(undefined);
+        generateMfa.mockReturnValue({ secret: "NEWSECRET", uri: "otpauth://mfa" });
+        generateQRCode.mockResolvedValue("data:image/png;base64,mfa");
+        encodeMfaSetupToken.mockReturnValue("setup-token");
+        decodeMfaSetupToken.mockReturnValue(ID);
     });
 
     describe("userLogin", () => {
-        it("finds the user by username or email and starts a session", async () => {
+        it("verifies the MFA code before starting a session", async () => {
             const user = makeUser();
             userFindOne.mockResolvedValue(user);
             const context = makeContext();
 
             await expect(
-                resolver.userLogin({ username: "john.doe", password: "secret" }, context),
-            ).resolves.toEqual(expectedDto(user));
+                resolver.userLogin(
+                    { username: "john.doe", password: "secret", codeMfa: "123456" },
+                    context,
+                ),
+            ).resolves.toEqual({ user: expectedDto(user) });
 
             expect(User.findOne).toHaveBeenCalledWith({
                 where: [{ username: "john.doe" }, { email: "john.doe" }],
             });
             expect(comparePassword).toHaveBeenCalledWith("hashed", "secret");
+            expect(verifyMfa).toHaveBeenCalledWith({ codeMfa: "123456", secret: "SECRET" });
             expect(encodePayload).toHaveBeenCalledWith({
                 id: ID,
                 fullName: "John Doe",
@@ -174,6 +208,61 @@ describe("UserResolver", () => {
             expect(setTokenCookie).toHaveBeenCalledWith(context.res, "access-token");
             expect(issueRefreshToken).toHaveBeenCalledWith({ id: ID });
             expect(setRefreshTokenCookie).toHaveBeenCalledWith(context.res, "new-refresh");
+        });
+
+        it.each([
+            ["missing code", undefined, true],
+            ["wrong code", "000000", false],
+        ])("throws USER_NOT_AUTHORIZED for %s", async (_label, codeMfa, mfaValid) => {
+            userFindOne.mockResolvedValue(makeUser());
+            verifyMfa.mockReturnValue(mfaValid);
+
+            await expect(
+                resolver.userLogin(
+                    { username: "john.doe", password: "secret", codeMfa },
+                    makeContext(),
+                ),
+            ).rejects.toThrow(USER_NOT_AUTHORIZED);
+            expect(issueRefreshToken).not.toHaveBeenCalled();
+        });
+
+        it("returns a QR code and secret when MFA is not configured", async () => {
+            const user = makeUser({ twoFactorEnabled: false, twoFactorSecret: null });
+            userFindOne.mockResolvedValue(user);
+            mockEntityManager(user);
+            const context = makeContext();
+
+            await expect(
+                resolver.userLogin({ username: "john.doe", password: "secret" }, context),
+            ).resolves.toEqual({
+                mfaSetup: {
+                    qrCode: "data:image/png;base64,mfa",
+                    secret: "NEWSECRET",
+                    setupToken: "setup-token",
+                },
+            });
+
+            expect(generateMfa).toHaveBeenCalledWith(user.email, "Notes API", undefined);
+            expect(generateQRCode).toHaveBeenCalledWith("otpauth://mfa");
+            expect(noteContext).toHaveBeenCalledWith({ id: ID }, expect.any(Function));
+            expect(emSave).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    twoFactorSecret: "NEWSECRET",
+                    twoFactorEnabled: false,
+                }),
+            );
+            expect(issueRefreshToken).not.toHaveBeenCalled();
+            expect(setTokenCookie).not.toHaveBeenCalled();
+        });
+
+        it("reuses a pending secret when MFA setup was already started", async () => {
+            const user = makeUser({ twoFactorEnabled: false, twoFactorSecret: "OLDSECRET" });
+            userFindOne.mockResolvedValue(user);
+            mockEntityManager(user);
+
+            await resolver.userLogin({ username: "john.doe", password: "secret" }, makeContext());
+
+            expect(generateMfa).toHaveBeenCalledWith(user.email, "Notes API", "OLDSECRET");
         });
 
         it("throws USER_NOT_FOUND when no user matches", async () => {
@@ -381,42 +470,49 @@ describe("UserResolver", () => {
         });
     });
 
-    describe("verifyMFACode", () => {
-        const authUser = { id: ID, fullName: "John Doe", typeUser: UserType.BASIC };
+    describe("userConfirmMfaSetup", () => {
+        const input = { setupToken: "setup-token", codeMfa: "123456" };
 
-        it("checks the code for the authenticated user", async () => {
-            mockEntityManager(makeUser());
+        it("enables MFA after the setup code is verified", async () => {
+            const user = makeUser({ twoFactorEnabled: false });
+            mockEntityManager(user);
 
-            await expect(
-                resolver.verifyMFACode(makeContext(authUser), { codeMfa: "123456" }),
-            ).resolves.toBeUndefined();
-            expect(verifyMfa).toHaveBeenCalledWith({
-                codeMfa: "123456",
-                secret: "SECRET",
+            await expect(resolver.userConfirmMfaSetup(input)).resolves.toEqual({
+                message: USER_MFA_ENABLED,
             });
+
+            expect(decodeMfaSetupToken).toHaveBeenCalledWith("setup-token");
+            expect(noteContext).toHaveBeenCalledWith({ id: ID }, expect.any(Function));
+            expect(verifyMfa).toHaveBeenCalledWith({ codeMfa: "123456", secret: "SECRET" });
+            expect(emSave).toHaveBeenCalledWith(
+                expect.objectContaining({ twoFactorEnabled: true }),
+            );
         });
 
-        it("throws USER_NOT_FOUND without an authenticated user", async () => {
-            await expect(
-                resolver.verifyMFACode(makeContext(), { codeMfa: "123456" }),
-            ).rejects.toThrow(USER_NOT_FOUND);
+        it("throws USER_NOT_AUTHORIZED for an invalid setup token", async () => {
+            decodeMfaSetupToken.mockImplementation(() => {
+                throw new Error(USER_NOT_AUTHORIZED);
+            });
+
+            await expect(resolver.userConfirmMfaSetup(input)).rejects.toThrow(USER_NOT_AUTHORIZED);
+            expect(noteContext).not.toHaveBeenCalled();
         });
 
-        it("throws USER_NOT_AUTHORIZED when the code is wrong", async () => {
-            mockEntityManager(makeUser());
-            verifyMfa.mockReturnValue(false);
+        it.each([
+            ["already enabled", makeUser(), true],
+            ["wrong code", makeUser({ twoFactorEnabled: false }), false],
+        ])("throws USER_NOT_AUTHORIZED for %s", async (_label, user, mfaValid) => {
+            mockEntityManager(user);
+            verifyMfa.mockReturnValue(mfaValid);
 
-            await expect(
-                resolver.verifyMFACode(makeContext(authUser), { codeMfa: "000000" }),
-            ).rejects.toThrow(USER_NOT_AUTHORIZED);
+            await expect(resolver.userConfirmMfaSetup(input)).rejects.toThrow(USER_NOT_AUTHORIZED);
+            expect(emSave).not.toHaveBeenCalled();
         });
 
         it("throws USER_NOT_AUTHORIZED when the transaction fails", async () => {
             noteContext.mockRejectedValue(new Error("db down"));
 
-            await expect(
-                resolver.verifyMFACode(makeContext(authUser), { codeMfa: "123456" }),
-            ).rejects.toThrow(USER_NOT_AUTHORIZED);
+            await expect(resolver.userConfirmMfaSetup(input)).rejects.toThrow(USER_NOT_AUTHORIZED);
         });
     });
 });

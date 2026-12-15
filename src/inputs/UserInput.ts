@@ -96,6 +96,24 @@ export class UserLoginInput {
     @MaxLength(20, { message: "Password cannot be greater than 20 characters." })
     @NotContains(" ", { message: "Password whitespace not allowed." })
     password: string;
+
+    @Field(() => String, { nullable: true })
+    @IsOptional()
+    @IsNumberString({ no_symbols: true }, { message: "Code MFA must be a numeric string." })
+    @Length(6, 6, { message: "Code MFA has exactly 6 digits." })
+    codeMfa?: string;
+}
+
+@InputType()
+export class UserMfaSetupConfirmInput {
+    @Field(() => String)
+    @MinLength(1, { message: "Setup token is required." })
+    setupToken: string;
+
+    @Field(() => String)
+    @IsNumberString({ no_symbols: true }, { message: "Code MFA must be a numeric string." })
+    @Length(6, 6, { message: "Code MFA has exactly 6 digits." })
+    codeMfa: string;
 }
 
 @InputType()

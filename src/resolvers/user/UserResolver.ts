@@ -3,12 +3,16 @@ import {
     USER_DELETE_SUCCESS,
     USER_LOGGED_OUT,
     USER_LOGIN_FAILED,
+    USER_MFA_ENABLED,
     USER_NOT_AUTHORIZED,
     USER_NOT_FOUND,
     USER_REGISTER_FAILED,
     USER_UPDATE_FAILED,
 } from "@config/constatns";
+import { generateMfa, MFA_ISSUER } from "@config/mfa/generateMfa";
+import { generateQRCode } from "@config/mfa/generateQRCode";
 import { verifyMfa } from "@config/mfa/verifyMfa";
+import { LoginResult } from "@dtos/LoginResult";
 import { MessageDTO } from "@dtos/MessageDTO";
 import { toUserDTO, UserDTO } from "@dtos/UserDTO";
 import { User } from "@entities/User";
@@ -16,7 +20,7 @@ import {
     UserCreateInput,
     UserForgotPassword,
     UserLoginInput,
-    UserMFACode,
+    UserMfaSetupConfirmInput,
     UserUpdateInput,
 } from "@inputs/UserInput";
 import { type GraphQLContext } from "@middlewares/context/GraphQLContext";
@@ -26,6 +30,8 @@ import { clearTokenCookie } from "@middlewares/httponly/clearTokenCookie";
 import { getRefreshTokenCookie } from "@middlewares/httponly/getRefreshTokenCookie";
 import { setRefreshTokenCookie } from "@middlewares/httponly/setRefreshTokenCookie";
 import { setTokenCookie } from "@middlewares/httponly/setTokenCookie";
+import { decodeMfaSetupToken } from "@middlewares/jwt/decodeMfaSetupToken";
+import { encodeMfaSetupToken } from "@middlewares/jwt/encodeMfaSetupToken";
 import { encodePayload } from "@middlewares/jwt/encodePayload";
 import {
     issueRefreshToken,
@@ -39,11 +45,11 @@ import { Arg, Authorized, Ctx, Mutation, Resolver } from "type-graphql";
 
 @Resolver()
 export class UserResolver {
-    @Mutation(() => UserDTO)
+    @Mutation(() => LoginResult)
     async userLogin(
         @Arg("input") input: UserLoginInput,
         @Ctx() { res }: GraphQLContext,
-    ): Promise<UserDTO> {
+    ): Promise<LoginResult> {
         const user = await User.findOne({
             where: [{ username: input.username }, { email: input.username }],
         });
@@ -53,9 +59,40 @@ export class UserResolver {
         if (!(await comparePassword(user.password, input.password)))
             throw new Error(USER_LOGIN_FAILED);
 
-        await this.startSession(user, res);
+        if (user.twoFactorEnabled) {
+            if (!input.codeMfa || this.isMfaCodeInvalid(user, input.codeMfa))
+                throw new Error(USER_NOT_AUTHORIZED);
 
-        return toUserDTO(user);
+            await this.startSession(user, res);
+
+            return { user: toUserDTO(user) };
+        }
+
+        return this.createMfaSetup(user);
+    }
+
+    @Mutation(() => MessageDTO)
+    async userConfirmMfaSetup(@Arg("input") input: UserMfaSetupConfirmInput): Promise<MessageDTO> {
+        try {
+            const userId = decodeMfaSetupToken(input.setupToken);
+
+            await noteContext({ id: userId }, async (em) => {
+                const user = await em.findOneOrFail(User, { where: { id: userId } });
+
+                if (user.twoFactorEnabled || this.isMfaCodeInvalid(user, input.codeMfa)) {
+                    throw new Error(USER_NOT_AUTHORIZED);
+                }
+
+                user.twoFactorEnabled = true;
+                user.twoFactorSecret = user.twoFactorSecret?.replace(/\s+/g, "") ?? null;
+
+                await em.save(user);
+            });
+        } catch {
+            throw new Error(USER_NOT_AUTHORIZED);
+        }
+
+        return { message: USER_MFA_ENABLED };
     }
 
     @Authorized()
@@ -76,11 +113,8 @@ export class UserResolver {
     ): Promise<UserDTO> {
         const user = await User.findOne({ where: { email: input.email } });
 
-        if (!user) throw new Error(USER_NOT_AUTHORIZED);
-
-        const mfaFailed = this.checkingMFACode(user, input.codeMfa);
-
-        if (mfaFailed) throw new Error(USER_NOT_AUTHORIZED);
+        if (!user?.twoFactorEnabled || this.isMfaCodeInvalid(user, input.codeMfa))
+            throw new Error(USER_NOT_AUTHORIZED);
 
         await this.startSession(user, res);
 
@@ -183,34 +217,34 @@ export class UserResolver {
         return { message: USER_DELETE_SUCCESS };
     }
 
-    @Authorized()
-    @Mutation()
-    async verifyMFACode(
-        @Ctx() { user, res: _res }: GraphQLContext,
-        @Arg("input") input: UserMFACode,
-    ): Promise<void> {
-        if (!user) throw new Error(USER_NOT_FOUND);
+    private async createMfaSetup(user: User): Promise<LoginResult> {
+        const pendingSecret = user.twoFactorSecret?.replace(/\s+/g, "") || undefined;
+        const mfa = generateMfa(user.email, MFA_ISSUER, pendingSecret);
 
-        try {
-            const mfaFailed = await noteContext({ id: user.id }, async (em) => {
-                const data = await em.findOneOrFail(User, {
-                    where: { id: user.id },
-                });
+        await noteContext({ id: user.id }, async (em) => {
+            const entity = await em.findOneOrFail(User, { where: { id: user.id } });
 
-                return this.checkingMFACode(data, input.codeMfa);
-            });
-            if (mfaFailed) throw new Error(USER_NOT_AUTHORIZED);
-        } catch {
-            throw new Error(USER_NOT_AUTHORIZED);
-        }
+            entity.twoFactorSecret = mfa.secret;
+            entity.twoFactorEnabled = false;
+
+            await em.save(entity);
+        });
+
+        const qrCode = await generateQRCode(mfa.uri);
+
+        return {
+            mfaSetup: {
+                qrCode,
+                secret: mfa.secret,
+                setupToken: encodeMfaSetupToken({ id: user.id }),
+            },
+        };
     }
 
-    private checkingMFACode(user: User, codeMfa: string): boolean {
-        return (
-            !user?.twoFactorEnabled ||
-            !user?.twoFactorSecret ||
-            !verifyMfa({ codeMfa, secret: user?.twoFactorSecret })
-        );
+    private isMfaCodeInvalid(user: User, codeMfa?: string): boolean {
+        if (!user.twoFactorSecret || !codeMfa) return true;
+
+        return !verifyMfa({ codeMfa, secret: user.twoFactorSecret });
     }
 
     private setAccessTokenCookie(user: User, res: Response): void {

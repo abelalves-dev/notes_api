@@ -12,6 +12,7 @@ import {
     UserForgotPassword,
     UserLoginInput,
     UserMFACode,
+    UserMfaSetupConfirmInput,
     UserUpdateInput,
 } from "../UserInput";
 
@@ -260,6 +261,48 @@ describe("UserInput", () => {
             const errors = await validateDto(input);
 
             expect(errorProperties(errors)).toEqual(["password"]);
+        });
+
+        it("accepts a six-digit MFA code", async () => {
+            const input = buildDto(UserLoginInput, {
+                username: "john_doe",
+                password: "secret123",
+                codeMfa: "123456",
+            });
+
+            await expect(validateDto(input)).resolves.toHaveLength(0);
+        });
+
+        it("rejects an invalid MFA code when provided", async () => {
+            const input = buildDto(UserLoginInput, {
+                username: "john_doe",
+                password: "secret123",
+                codeMfa: "12a456",
+            });
+
+            expect(errorProperties(await validateDto(input))).toEqual(["codeMfa"]);
+        });
+    });
+
+    describe("UserMfaSetupConfirmInput", () => {
+        const valid = { setupToken: "setup-token", codeMfa: "123456" };
+
+        it("accepts a token and a six-digit code", async () => {
+            await expect(
+                validateDto(buildDto(UserMfaSetupConfirmInput, valid)),
+            ).resolves.toHaveLength(0);
+        });
+
+        it("rejects an empty setup token", async () => {
+            const input = buildDto(UserMfaSetupConfirmInput, { ...valid, setupToken: "" });
+
+            expect(errorProperties(await validateDto(input))).toEqual(["setupToken"]);
+        });
+
+        it("rejects an invalid code", async () => {
+            const input = buildDto(UserMfaSetupConfirmInput, { ...valid, codeMfa: "123" });
+
+            expect(errorProperties(await validateDto(input))).toEqual(["codeMfa"]);
         });
     });
 
