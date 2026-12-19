@@ -1,5 +1,6 @@
 import "reflect-metadata";
 
+import { CATEGORY_INVALID } from "@config/constatns";
 import { validate, ValidationError } from "class-validator";
 
 import { NoteCreateInput, NoteFilterInput, NoteUpdateInput } from "../NoteInput";
@@ -21,10 +22,14 @@ const messagesFor = (errors: ValidationError[], property: string): string[] => {
 };
 
 const validId = "f47ac10b-58cc-4372-a567-0e02b2c3d479";
+const otherValidId = "9b2f8a1e-3c4d-4e5f-8a9b-0c1d2e3f4a5b";
+
+const validCategories = [validId, otherValidId];
 
 const validCreateValues = {
     title: "My note",
     content: "Some content",
+    categories: validCategories,
 };
 
 describe("NoteInput", () => {
@@ -36,7 +41,10 @@ describe("NoteInput", () => {
         });
 
         it("accepts an input without content", async () => {
-            const input = buildDto(NoteCreateInput, { title: "My note" });
+            const input = buildDto(NoteCreateInput, {
+                title: "My note",
+                categories: validCategories,
+            });
 
             await expect(validateDto(input)).resolves.toHaveLength(0);
         });
@@ -47,12 +55,42 @@ describe("NoteInput", () => {
             await expect(validateDto(input)).resolves.toHaveLength(0);
         });
 
-        it("requires the title", async () => {
+        it("requires the title and categories", async () => {
             const input = buildDto(NoteCreateInput, {});
 
             const errors = await validateDto(input);
 
-            expect(errorProperties(errors)).toEqual(["title"]);
+            expect(errorProperties(errors)).toEqual(["categories", "title"]);
+        });
+
+        it("accepts an empty categories array", async () => {
+            const input = buildDto(NoteCreateInput, { ...validCreateValues, categories: [] });
+
+            await expect(validateDto(input)).resolves.toHaveLength(0);
+        });
+
+        it("rejects an invalid category uuid", async () => {
+            const input = buildDto(NoteCreateInput, {
+                ...validCreateValues,
+                categories: [validId, "not-a-uuid"],
+            });
+
+            const errors = await validateDto(input);
+
+            expect(errorProperties(errors)).toEqual(["categories"]);
+            expect(messagesFor(errors, "categories")).toContain(CATEGORY_INVALID);
+        });
+
+        it("rejects duplicate categories", async () => {
+            const input = buildDto(NoteCreateInput, {
+                ...validCreateValues,
+                categories: [validId, validId],
+            });
+
+            const errors = await validateDto(input);
+
+            expect(errorProperties(errors)).toEqual(["categories"]);
+            expect(messagesFor(errors, "categories")).toContain("Category must be unique.");
         });
 
         it("accepts a title with exactly 255 characters", async () => {
@@ -103,10 +141,12 @@ describe("NoteInput", () => {
     });
 
     describe("NoteUpdateInput", () => {
-        it("accepts an empty input because every field is optional", async () => {
+        it("requires categories", async () => {
             const input = buildDto(NoteUpdateInput, {});
 
-            await expect(validateDto(input)).resolves.toHaveLength(0);
+            const errors = await validateDto(input);
+
+            expect(errorProperties(errors)).toEqual(["categories"]);
         });
 
         it("accepts a valid input", async () => {
@@ -115,17 +155,54 @@ describe("NoteInput", () => {
             await expect(validateDto(input)).resolves.toHaveLength(0);
         });
 
-        it("accepts null fields", async () => {
-            const input = buildDto(NoteUpdateInput, { title: null, content: null });
+        it("accepts null title and content", async () => {
+            const input = buildDto(NoteUpdateInput, {
+                title: null,
+                content: null,
+                categories: validCategories,
+            });
 
             await expect(validateDto(input)).resolves.toHaveLength(0);
+        });
+
+        it("accepts valid categories", async () => {
+            const input = buildDto(NoteUpdateInput, { categories: validCategories });
+
+            await expect(validateDto(input)).resolves.toHaveLength(0);
+        });
+
+        it("accepts an empty categories array", async () => {
+            const input = buildDto(NoteUpdateInput, { categories: [] });
+
+            await expect(validateDto(input)).resolves.toHaveLength(0);
+        });
+
+        it("rejects an invalid category uuid", async () => {
+            const input = buildDto(NoteUpdateInput, { categories: [validId, "not-a-uuid"] });
+
+            const errors = await validateDto(input);
+
+            expect(errorProperties(errors)).toEqual(["categories"]);
+            expect(messagesFor(errors, "categories")).toContain(CATEGORY_INVALID);
+        });
+
+        it("rejects duplicate categories", async () => {
+            const input = buildDto(NoteUpdateInput, { categories: [validId, validId] });
+
+            const errors = await validateDto(input);
+
+            expect(errorProperties(errors)).toEqual(["categories"]);
+            expect(messagesFor(errors, "categories")).toContain("Category must be unique.");
         });
 
         it.each([
             ["title", "a".repeat(256)],
             ["content", "a".repeat(5001)],
         ])("rejects the invalid %s", async (property, value) => {
-            const input = buildDto(NoteUpdateInput, { [property]: value });
+            const input = buildDto(NoteUpdateInput, {
+                [property]: value,
+                categories: validCategories,
+            });
 
             const errors = await validateDto(input);
 
@@ -146,15 +223,44 @@ describe("NoteInput", () => {
                 offset: 0,
                 id: validId,
                 title: "My note",
+                categories: validCategories,
             });
 
             await expect(validateDto(input)).resolves.toHaveLength(0);
         });
 
-        it("accepts null limit and offset", async () => {
-            const input = buildDto(NoteFilterInput, { limit: null, offset: null });
+        it("accepts null limit, offset and categories", async () => {
+            const input = buildDto(NoteFilterInput, {
+                limit: null,
+                offset: null,
+                categories: null,
+            });
 
             await expect(validateDto(input)).resolves.toHaveLength(0);
+        });
+
+        it("accepts an empty categories array", async () => {
+            const input = buildDto(NoteFilterInput, { categories: [] });
+
+            await expect(validateDto(input)).resolves.toHaveLength(0);
+        });
+
+        it("rejects an invalid category uuid", async () => {
+            const input = buildDto(NoteFilterInput, { categories: [validId, "not-a-uuid"] });
+
+            const errors = await validateDto(input);
+
+            expect(errorProperties(errors)).toEqual(["categories"]);
+            expect(messagesFor(errors, "categories")).toContain(CATEGORY_INVALID);
+        });
+
+        it("rejects duplicate categories", async () => {
+            const input = buildDto(NoteFilterInput, { categories: [validId, validId] });
+
+            const errors = await validateDto(input);
+
+            expect(errorProperties(errors)).toEqual(["categories"]);
+            expect(messagesFor(errors, "categories")).toContain("Category must be unique.");
         });
 
         it("rejects a non-integer limit", async () => {

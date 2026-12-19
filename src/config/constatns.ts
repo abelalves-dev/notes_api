@@ -10,7 +10,16 @@ export const USER_DELETE_SUCCESS = "User deleted successfully.";
 export const USER_DELETE_FAILED = "User deletion has failed.";
 export const USER_TOO_MANY_ATTEMPTS = "Too many attempts. Please try again later.";
 
+export const CATEGORY_QUERY_FAILED = "Category query has failed.";
 export const CATEGORY_CREATE_FAILED = "Category create has failed.";
 export const CATEGORY_UPDATE_FAILED = "Category update has failed.";
 export const CATEGORY_DELETE_FAILED = "Category delete has failed.";
 export const CATEGORY_DELETE_SUCCESS = "Category deleted successfully.";
+export const CATEGORY_INVALID = "Category is invalid.";
+
+export const NOTE_QUERY_FAILED = "Note query has failed.";
+export const NOTE_CREATE_FAILED = "Note create has failed.";
+export const NOTE_UPDATE_FAILED = "Note update has failed.";
+export const NOTE_DELETE_FAILED = "Note delete has failed.";
+export const NOTE_DELETE_SUCCESS = "Note deleted successfully.";
+export const NOTE_CATEGORIES_INVALID = "Note categories invalid.";
