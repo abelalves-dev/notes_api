@@ -1,7 +1,8 @@
-import { CATEGORY_CREATE_ERROR, USER_NOT_AUTHENTICATED } from "@config/constatns";
+import { CATEGORY_CREATE_FAILED, CATEGORY_UPDATE_FAILED } from "@config/constatns";
 import { CategoryDTO, ListCategoryDTO, toCategoryDTO } from "@dtos/CategoryDTO";
 import { Category } from "@entities/Category";
-import { CategoryCreateInput, CategoryFilterInput } from "@inputs/CategoryInput";
+import { CategoryCreateInput, CategoryFilterInput, CategoryUpdateInput } from "@inputs/CategoryInput";
+import { IdInput } from "@inputs/IdInput";
 import { GraphQLContext } from "@middlewares/context/GraphQLContext";
 import { noteContext } from "@middlewares/context/NoteContext";
 import { isLogged } from "@utils/isLogged";
@@ -61,7 +62,35 @@ export class CategoryResolver {
             } catch (error) {
                 console.error(error);
 
-                throw new Error(CATEGORY_CREATE_ERROR);
+                throw new Error(CATEGORY_CREATE_FAILED);
+            }
+        });
+    }
+
+    @Authorized("ADMIN", "PREMIUM", "BASIC")
+    @Mutation(() => CategoryDTO)
+    async categoryUpdate(
+        @Ctx() { user }: GraphQLContext,
+        @Arg("idInput") idInput: IdInput,
+        @Arg("input") input: CategoryUpdateInput,
+    ): Promise<CategoryDTO> {
+        await isLogged(user);
+
+        return await noteContext({ id: user!.id }, async (em) => {
+            try {
+                const category = await em.findOneOrFail(Category, {
+                    where: { id: idInput.id, userId: user?.id }
+                });
+
+                Object.assign(category, input);
+
+                await category.save();
+
+                return toCategoryDTO(category);
+            } catch (error) {
+                console.error(error);
+
+                throw new Error(CATEGORY_UPDATE_FAILED);
             }
         });
     }
