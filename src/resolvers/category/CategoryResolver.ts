@@ -1,12 +1,20 @@
-import { CATEGORY_CREATE_FAILED, CATEGORY_DELETE_FAILED, CATEGORY_UPDATE_FAILED } from "@config/constatns";
+import {
+    CATEGORY_CREATE_FAILED,
+    CATEGORY_DELETE_FAILED,
+    CATEGORY_UPDATE_FAILED,
+} from "@config/constatns";
 import { CategoryDTO, ListCategoryDTO, toCategoryDTO } from "@dtos/CategoryDTO";
 import { MessageDTO } from "@dtos/MessageDTO";
 import { Category } from "@entities/Category";
-import { CategoryCreateInput, CategoryFilterInput, CategoryUpdateInput } from "@inputs/CategoryInput";
+import {
+    CategoryCreateInput,
+    CategoryFilterInput,
+    CategoryUpdateInput,
+} from "@inputs/CategoryInput";
 import { IdInput } from "@inputs/IdInput";
 import { GraphQLContext } from "@middlewares/context/GraphQLContext";
 import { noteContext } from "@middlewares/context/NoteContext";
-import { isLogged } from "@utils/isLogged";
+import { isLogged } from "@utils/validators/isLogged";
 import { Arg, Authorized, Ctx, Mutation, Query, Resolver } from "type-graphql";
 import { ILike } from "typeorm";
 
@@ -31,14 +39,14 @@ export class CategoryResolver {
                 take: input.limit ?? 20,
                 skip: input.offset ?? 0,
                 order: {
-                    name: "ASC"
+                    name: "ASC",
                 },
             });
 
             return {
-                categories: categories.map(c => toCategoryDTO(c)),
-                total
-            }
+                categories: categories.map((c) => toCategoryDTO(c)),
+                total,
+            };
         });
     }
 
@@ -54,7 +62,7 @@ export class CategoryResolver {
             try {
                 const category = em.create(Category, {
                     ...input,
-                    userId: user!.id
+                    userId: user!.id,
                 });
 
                 await category.save();
@@ -80,7 +88,7 @@ export class CategoryResolver {
         return await noteContext({ id: user!.id }, async (em) => {
             try {
                 const category = await em.findOneOrFail(Category, {
-                    where: { id: idInput.id, userId: user?.id }
+                    where: { id: idInput.id, userId: user?.id },
                 });
 
                 Object.assign(category, input);
@@ -107,7 +115,7 @@ export class CategoryResolver {
         return await noteContext({ id: user!.id }, async (em) => {
             try {
                 const category = await em.findOneOrFail(Category, {
-                    where: { id: input.id, userId: user?.id }
+                    where: { id: input.id, userId: user?.id },
                 });
 
                 await category.softRemove();
