@@ -141,10 +141,12 @@ describe("NoteInput", () => {
     });
 
     describe("NoteUpdateInput", () => {
-        it("accepts an empty input because every field is optional", async () => {
+        it("requires categories", async () => {
             const input = buildDto(NoteUpdateInput, {});
 
-            await expect(validateDto(input)).resolves.toHaveLength(0);
+            const errors = await validateDto(input);
+
+            expect(errorProperties(errors)).toEqual(["categories"]);
         });
 
         it("accepts a valid input", async () => {
@@ -153,11 +155,11 @@ describe("NoteInput", () => {
             await expect(validateDto(input)).resolves.toHaveLength(0);
         });
 
-        it("accepts null fields", async () => {
+        it("accepts null title and content", async () => {
             const input = buildDto(NoteUpdateInput, {
                 title: null,
                 content: null,
-                categories: null,
+                categories: validCategories,
             });
 
             await expect(validateDto(input)).resolves.toHaveLength(0);
@@ -197,7 +199,10 @@ describe("NoteInput", () => {
             ["title", "a".repeat(256)],
             ["content", "a".repeat(5001)],
         ])("rejects the invalid %s", async (property, value) => {
-            const input = buildDto(NoteUpdateInput, { [property]: value });
+            const input = buildDto(NoteUpdateInput, {
+                [property]: value,
+                categories: validCategories,
+            });
 
             const errors = await validateDto(input);
 
