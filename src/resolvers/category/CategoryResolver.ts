@@ -1,5 +1,6 @@
-import { CATEGORY_CREATE_FAILED, CATEGORY_UPDATE_FAILED } from "@config/constatns";
+import { CATEGORY_CREATE_FAILED, CATEGORY_DELETE_FAILED, CATEGORY_UPDATE_FAILED } from "@config/constatns";
 import { CategoryDTO, ListCategoryDTO, toCategoryDTO } from "@dtos/CategoryDTO";
+import { MessageDTO } from "@dtos/MessageDTO";
 import { Category } from "@entities/Category";
 import { CategoryCreateInput, CategoryFilterInput, CategoryUpdateInput } from "@inputs/CategoryInput";
 import { IdInput } from "@inputs/IdInput";
@@ -91,6 +92,31 @@ export class CategoryResolver {
                 console.error(error);
 
                 throw new Error(CATEGORY_UPDATE_FAILED);
+            }
+        });
+    }
+
+    @Authorized("ADMIN", "PREMIUM", "BASIC")
+    @Mutation(() => MessageDTO)
+    async categoryDelete(
+        @Ctx() { user }: GraphQLContext,
+        @Arg("input") input: IdInput,
+    ): Promise<MessageDTO> {
+        await isLogged(user);
+
+        return await noteContext({ id: user!.id }, async (em) => {
+            try {
+                const category = await em.findOneOrFail(Category, {
+                    where: { id: input.id, userId: user?.id }
+                });
+
+                await category.softRemove();
+
+                return { message: "Category deleted successfully." };
+            } catch (error) {
+                console.error(error);
+
+                throw new Error(CATEGORY_DELETE_FAILED);
             }
         });
     }
