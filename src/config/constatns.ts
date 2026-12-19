@@ -1,4 +1,5 @@
 export const USER_NOT_AUTHORIZED = "User not authorized.";
+export const USER_NOT_AUTHENTICATED = "User not authenticated.";
 export const USER_NOT_FOUND = "User not found.";
 export const USER_LOGIN_FAILED = "User login invalid.";
 export const USER_REGISTER_FAILED = "User registering has failed.";
