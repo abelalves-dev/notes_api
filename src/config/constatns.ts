@@ -13,3 +13,4 @@ export const USER_TOO_MANY_ATTEMPTS = "Too many attempts. Please try again later
 export const CATEGORY_CREATE_FAILED = "Category create has failed.";
 export const CATEGORY_UPDATE_FAILED = "Category update has failed.";
 export const CATEGORY_DELETE_FAILED = "Category delete has failed.";
+export const CATEGORY_DELETE_SUCCESS = "Category deleted successfully.";

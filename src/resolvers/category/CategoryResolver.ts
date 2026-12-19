@@ -1,6 +1,7 @@
 import {
     CATEGORY_CREATE_FAILED,
     CATEGORY_DELETE_FAILED,
+    CATEGORY_DELETE_SUCCESS,
     CATEGORY_UPDATE_FAILED,
 } from "@config/constatns";
 import { CategoryDTO, ListCategoryDTO, toCategoryDTO } from "@dtos/CategoryDTO";
@@ -65,7 +66,7 @@ export class CategoryResolver {
                     userId: user!.id,
                 });
 
-                await category.save();
+                await em.save(category);
 
                 return toCategoryDTO(category);
             } catch (error) {
@@ -93,7 +94,7 @@ export class CategoryResolver {
 
                 Object.assign(category, input);
 
-                await category.save();
+                await em.save(category);
 
                 return toCategoryDTO(category);
             } catch (error) {
@@ -118,9 +119,9 @@ export class CategoryResolver {
                     where: { id: input.id, userId: user?.id },
                 });
 
-                await category.softRemove();
+                await em.softRemove(category);
 
-                return { message: "Category deleted successfully." };
+                return { message: CATEGORY_DELETE_SUCCESS };
             } catch (error) {
                 console.error(error);
 
