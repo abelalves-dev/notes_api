@@ -1,10 +1,11 @@
-import { USER_NOT_AUTHENTICATED } from "@config/constatns";
-import { ListCategoryDTO, toCategoryDTO } from "@dtos/CategoryDTO";
+import { CATEGORY_CREATE_ERROR, USER_NOT_AUTHENTICATED } from "@config/constatns";
+import { CategoryDTO, ListCategoryDTO, toCategoryDTO } from "@dtos/CategoryDTO";
 import { Category } from "@entities/Category";
-import { CategoryFilterInput } from "@inputs/CategoryInput";
+import { CategoryCreateInput, CategoryFilterInput } from "@inputs/CategoryInput";
 import { GraphQLContext } from "@middlewares/context/GraphQLContext";
 import { noteContext } from "@middlewares/context/NoteContext";
-import { Arg, Authorized, Ctx, Query, Resolver } from "type-graphql";
+import { isLogged } from "@utils/isLogged";
+import { Arg, Authorized, Ctx, Mutation, Query, Resolver } from "type-graphql";
 import { ILike } from "typeorm";
 
 @Resolver()
@@ -15,12 +16,12 @@ export class CategoryResolver {
         @Ctx() { user }: GraphQLContext,
         @Arg("input") input: CategoryFilterInput,
     ): Promise<ListCategoryDTO> {
-        if (!user) throw new Error(USER_NOT_AUTHENTICATED);
+        await isLogged(user);
 
-        return await noteContext({ id: user?.id }, async (em) => {
+        return await noteContext({ id: user!.id }, async (em) => {
             const [categories, total] = await em.findAndCount(Category, {
                 where: {
-                    userId: user.id,
+                    userId: user!.id,
                     ...(input.id && { id: input.id }),
                     ...(input.name && { name: ILike(`%${input.name}%`) }),
                     ...(input.categoryType && { categoryType: input.categoryType }),
@@ -35,6 +36,32 @@ export class CategoryResolver {
             return {
                 categories: categories.map(c => toCategoryDTO(c)),
                 total
+            }
+        });
+    }
+
+    @Authorized("ADMIN", "PREMIUM", "BASIC")
+    @Mutation(() => CategoryDTO)
+    async categoryCreate(
+        @Ctx() { user }: GraphQLContext,
+        @Arg("input") input: CategoryCreateInput,
+    ): Promise<CategoryDTO> {
+        await isLogged(user);
+
+        return await noteContext({ id: user!.id }, async (em) => {
+            try {
+                const category = em.create(Category, {
+                    ...input,
+                    userId: user!.id
+                });
+
+                await category.save();
+
+                return toCategoryDTO(category);
+            } catch (error) {
+                console.error(error);
+
+                throw new Error(CATEGORY_CREATE_ERROR);
             }
         });
     }
