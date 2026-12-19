@@ -31,11 +31,10 @@ export class NoteUpdateInput {
     @MaxLength(5000, { message: "Content cannot be greater than 5000 characters." })
     content?: string | null;
 
-    @Field(() => [String], { nullable: true })
-    @IsOptional()
+    @Field(() => [String])
     @ArrayUnique({ message: "Category must be unique." })
     @IsUUID("4", { each: true, message: CATEGORY_INVALID })
-    categories?: string[];
+    categories: string[];
 }
 
 @InputType()
