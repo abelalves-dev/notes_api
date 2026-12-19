@@ -20,4 +20,5 @@ export const NOTE_QUERY_FAILED = "Note query has failed.";
 export const NOTE_CREATE_FAILED = "Note create has failed.";
 export const NOTE_UPDATE_FAILED = "Note update has failed.";
 export const NOTE_DELETE_FAILED = "Note delete has failed.";
+export const NOTE_DELETE_SUCCESS = "Note deleted successfully.";
 export const NOTE_CATEGORIES_INVALID = "Note categories invalid.";

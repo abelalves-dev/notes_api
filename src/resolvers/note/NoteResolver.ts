@@ -2,6 +2,7 @@ import {
     NOTE_CATEGORIES_INVALID,
     NOTE_CREATE_FAILED,
     NOTE_DELETE_FAILED,
+    NOTE_DELETE_SUCCESS,
     NOTE_QUERY_FAILED,
     NOTE_UPDATE_FAILED,
 } from "@config/constatns";
@@ -35,14 +36,20 @@ export class NoteResolver {
                         userId: user!.id,
                         ...(input.id && { id: input.id }),
                         ...(input.title && { title: ILike(`%${input.title}%`) }),
+                        ...(input.categories?.length && {
+                            categoryNotes: {
+                                categoryId: In(input.categories),
+                            },
+                        }),
                     },
                     relations: {
                         categoryNotes: {
                             category: true,
                         },
                     },
-                    take: input.limit ?? 100,
+                    take: input.limit ?? 20,
                     skip: input.offset ?? 0,
+                    order: { createdAt: "DESC" },
                 });
 
                 return {
@@ -85,18 +92,20 @@ export class NoteResolver {
                     throw new Error(NOTE_CATEGORIES_INVALID);
 
                 const note = await em.save(Note, {
-                    ...input,
+                    title: input.title,
+                    content: input.content,
                     userId: user!.id,
                 });
 
                 if (categories.length > 0) {
-                    categories.forEach(async (category) => {
-                        await em.save(CategoryNote, {
+                    await em.save(
+                        CategoryNote,
+                        categories.map((category) => ({
                             userId: user!.id,
                             noteId: note.id,
                             categoryId: category.id,
-                        });
-                    });
+                        })),
+                    );
                 }
 
                 return toNoteDTO(note, categories);
@@ -123,8 +132,10 @@ export class NoteResolver {
                     where: { id: idInput.id, userId: user!.id },
                 });
 
-                if (input.title) note.title = input.title;
-                if (input.content || input.content === null) note.content = input.content;
+                if (input.title !== undefined) note.title = input.title;
+                if (input.content !== undefined) note.content = input.content;
+
+                await em.save(note);
 
                 const categories = input.categories.length
                     ? await em.find(Category, {
@@ -138,32 +149,41 @@ export class NoteResolver {
                 if (categories.length !== input.categories.length)
                     throw new Error(NOTE_CATEGORIES_INVALID);
 
-                const noteCategory = await em.find(CategoryNote, {
+                const existing = await em.find(CategoryNote, {
                     where: {
                         noteId: note.id,
                         userId: user!.id,
                     },
                 });
 
-                const ids: string[] = [];
+                const selectedCategoryIds = new Set(input.categories);
+                const existingCategoryIds = new Set(existing.map((item) => item.categoryId));
 
-                noteCategory.forEach(async (category) => {
-                    if (!input.categories.includes(category.id))
-                        await em.delete(CategoryNote, {
-                            where: { id: category.id, userId: user!.id },
-                        });
-                    else ids.push(category.categoryId);
-                });
+                const toRemove = existing.filter(
+                    (item) => !selectedCategoryIds.has(item.categoryId),
+                );
 
-                categories.forEach(async (cat) => {
-                    if (!ids.includes(cat.id)) {
-                        await em.save(CategoryNote, {
+                if (toRemove.length) {
+                    await em.delete(
+                        CategoryNote,
+                        toRemove.map((item) => item.id),
+                    );
+                }
+
+                const toAdd = categories.filter(
+                    (category) => !existingCategoryIds.has(category.id),
+                );
+
+                if (toAdd.length) {
+                    await em.save(
+                        CategoryNote,
+                        toAdd.map((category) => ({
                             userId: user!.id,
                             noteId: note.id,
-                            categoryId: cat.id,
-                        });
-                    }
-                });
+                            categoryId: category.id,
+                        })),
+                    );
+                }
 
                 return toNoteDTO(note, categories);
             } catch (error) {
@@ -193,16 +213,14 @@ export class NoteResolver {
 
                 const noteId = note.id;
 
-                await em.softRemove(note);
-
                 await em.delete(CategoryNote, {
-                    where: {
-                        userId: user!.id,
-                        noteId,
-                    },
+                    userId: user!.id,
+                    noteId,
                 });
 
-                return { message: "Note deleted successfully." };
+                await em.softRemove(note);
+
+                return { message: NOTE_DELETE_SUCCESS };
             } catch (error) {
                 console.error(error);
 
