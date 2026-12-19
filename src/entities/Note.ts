@@ -8,9 +8,12 @@ import {
     Index,
     JoinColumn,
     ManyToOne,
+    OneToMany,
     PrimaryGeneratedColumn,
     UpdateDateColumn,
 } from "typeorm";
+
+import { CategoryNote } from "./CategoryNote";
 
 @Entity("notes")
 @Index("idx_note_user_title_unique", ["userId", "title"], {
@@ -33,6 +36,9 @@ export class Note extends BaseEntity {
 
     @Column({ name: "content", type: "text", nullable: true })
     content?: string | null;
+
+    @OneToMany(() => CategoryNote, (cat) => cat.note, { eager: false })
+    categoryNotes: CategoryNote[];
 
     @CreateDateColumn({ name: "created_at" })
     createdAt: Date;
