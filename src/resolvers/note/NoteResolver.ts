@@ -112,6 +112,9 @@ export class NoteResolver {
             } catch (error) {
                 console.error(error);
 
+                if (error instanceof Error && error.message === NOTE_CATEGORIES_INVALID)
+                    throw error;
+
                 throw new Error(NOTE_CREATE_FAILED);
             }
         });
@@ -188,6 +191,9 @@ export class NoteResolver {
                 return toNoteDTO(note, categories);
             } catch (error) {
                 console.error(error);
+
+                if (error instanceof Error && error.message === NOTE_CATEGORIES_INVALID)
+                    throw error;
 
                 throw new Error(NOTE_UPDATE_FAILED);
             }

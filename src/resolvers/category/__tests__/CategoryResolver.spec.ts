@@ -4,6 +4,7 @@ import {
     CATEGORY_CREATE_FAILED,
     CATEGORY_DELETE_FAILED,
     CATEGORY_DELETE_SUCCESS,
+    CATEGORY_QUERY_FAILED,
     CATEGORY_UPDATE_FAILED,
     USER_NOT_AUTHENTICATED,
 } from "@config/constatns";
@@ -139,6 +140,16 @@ describe("CategoryResolver", () => {
                 skip: 10,
                 order: { name: "ASC" },
             });
+        });
+
+        it("throws CATEGORY_QUERY_FAILED when the query fails", async () => {
+            const consoleSpy = jest.spyOn(console, "error").mockImplementation(() => undefined);
+            emFindAndCount.mockRejectedValue(new Error("db down"));
+
+            await expect(resolver.categoryQuery(makeContext(makeUser()), {})).rejects.toThrow(
+                CATEGORY_QUERY_FAILED,
+            );
+            consoleSpy.mockRestore();
         });
 
         it("rejects an unauthenticated request", async () => {

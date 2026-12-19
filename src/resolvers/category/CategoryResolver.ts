@@ -2,6 +2,7 @@ import {
     CATEGORY_CREATE_FAILED,
     CATEGORY_DELETE_FAILED,
     CATEGORY_DELETE_SUCCESS,
+    CATEGORY_QUERY_FAILED,
     CATEGORY_UPDATE_FAILED,
 } from "@config/constatns";
 import { CategoryDTO, ListCategoryDTO, toCategoryDTO } from "@dtos/CategoryDTO";
@@ -30,24 +31,30 @@ export class CategoryResolver {
         await isLogged(user);
 
         return await noteContext({ id: user!.id }, async (em) => {
-            const [categories, total] = await em.findAndCount(Category, {
-                where: {
-                    userId: user!.id,
-                    ...(input.id && { id: input.id }),
-                    ...(input.name && { name: ILike(`%${input.name}%`) }),
-                    ...(input.categoryType && { categoryType: input.categoryType }),
-                },
-                take: input.limit ?? 20,
-                skip: input.offset ?? 0,
-                order: {
-                    name: "ASC",
-                },
-            });
+            try {
+                const [categories, total] = await em.findAndCount(Category, {
+                    where: {
+                        userId: user!.id,
+                        ...(input.id && { id: input.id }),
+                        ...(input.name && { name: ILike(`%${input.name}%`) }),
+                        ...(input.categoryType && { categoryType: input.categoryType }),
+                    },
+                    take: input.limit ?? 20,
+                    skip: input.offset ?? 0,
+                    order: {
+                        name: "ASC",
+                    },
+                });
 
-            return {
-                categories: categories.map((c) => toCategoryDTO(c)),
-                total,
-            };
+                return {
+                    categories: categories.map((c) => toCategoryDTO(c)),
+                    total,
+                };
+            } catch (error) {
+                console.error(error);
+
+                throw new Error(CATEGORY_QUERY_FAILED);
+            }
         });
     }
 
