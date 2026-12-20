@@ -20,7 +20,7 @@ import { GraphQLContext } from "@middlewares/context/GraphQLContext";
 import { NoteContext, noteContext } from "@middlewares/context/NoteContext";
 import { isLogged } from "@utils/validators/isLogged";
 import { Arg, Authorized, Ctx, Mutation, Query, Resolver } from "type-graphql";
-import { EntityManager, ILike, In } from "typeorm";
+import { EntityManager, In } from "typeorm";
 
 @Resolver()
 export class TaskResolver {
@@ -34,28 +34,41 @@ export class TaskResolver {
 
         return await noteContext({ id: user!.id }, async (em) => {
             try {
-                const [tasks, total] = await em.findAndCount(Task, {
-                    where: {
-                        userId: user!.id,
-                        ...(input.id && { id: input.id }),
-                        ...(input.isDone !== undefined && { isDone: input.isDone }),
-                        ...(input.title && { title: ILike(`%${input.title}%`) }),
-                        ...(input.priority && { priority: input.priority }),
-                        ...(input.categories?.length && {
-                            categoryNotes: {
-                                categoryId: In(input.categories),
-                            },
-                        }),
-                    },
-                    relations: {
-                        categoryTasks: {
-                            category: true,
-                        },
-                    },
-                    take: input.limit ?? 20,
-                    skip: input.offset ?? 0,
-                    order: { title: "ASC" },
-                });
+                const qb = em
+                    .createQueryBuilder(Task, "task")
+                    .leftJoin(
+                        "task_links",
+                        "link",
+                        "link.task_two_id = task.id AND link.user_id = :userId",
+                        { userId: user!.id },
+                    )
+                    .leftJoinAndSelect("task.categoryTasks", "categoryTasks")
+                    .leftJoinAndSelect("categoryTasks.category", "category")
+                    .where("task.userId = :userId", { userId: user!.id })
+                    .andWhere("link.id IS NULL");
+
+                if (input.id) qb.andWhere("task.id = :id", { id: input.id });
+                if (input.isDone !== undefined)
+                    qb.andWhere("task.isDone = :isDone", { isDone: input.isDone });
+                if (input.title)
+                    qb.andWhere("task.title ILIKE :title", { title: `%${input.title}%` });
+                if (input.priority)
+                    qb.andWhere("task.priority = :priority", { priority: input.priority });
+                if (input.categories?.length) {
+                    qb.andWhere(
+                        `EXISTS (
+                            SELECT 1 FROM category_tasks ct
+                            WHERE ct.task_id = task.id AND ct.user_id = :userId AND ct.category_id IN (:...categoryIds)
+                        )`,
+                        { categoryIds: input.categories },
+                    );
+                }
+
+                const [tasks, total] = await qb
+                    .orderBy("task.title", "ASC")
+                    .take(input.limit ?? 20)
+                    .skip(input.offset ?? 0)
+                    .getManyAndCount();
 
                 return {
                     tasks: tasks.map((task) =>
@@ -90,20 +103,11 @@ export class TaskResolver {
                         taskOneId: idTask.id,
                     },
                     relations: {
-                        taskTwo: {
-                            categoryTasks: {
-                                category: true,
-                            },
-                        },
+                        taskTwo: true,
                     },
                 });
 
-                const tasks = t.map((x) =>
-                    toTaskDTO(
-                        x.taskTwo,
-                        x.taskTwo.categoryTasks.map((y) => y.category),
-                    ),
-                );
+                const tasks = t.map((x) => toTaskDTO(x.taskTwo, []));
 
                 return { tasks, total };
             } catch (error) {
@@ -135,6 +139,8 @@ export class TaskResolver {
         @Arg("input") input: TaskCreateInput,
     ): Promise<TaskDTO> {
         await isLogged(user);
+
+        if (input.categories.length > 0) throw new Error(TASK_CATEGORIES_INVALID);
 
         return await noteContext({ id: user!.id }, async (em) => {
             const task = await em.findOne(Task, {
