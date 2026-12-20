@@ -5,24 +5,115 @@ import {
     TASK_DELETE_SUCCESS,
     TASK_LINKED_DELETE_FAILED,
     TASK_NOT_FOUND,
+    TASK_QUERY_FAILED,
     TASK_UPDATE_FAILED,
 } from "@config/constatns";
 import { MessageDTO } from "@dtos/MessageDTO";
-import { TaskDTO, toTaskDTO } from "@dtos/TaskDTO";
+import { ListTaskDTO, TaskDTO, toTaskDTO } from "@dtos/TaskDTO";
 import { Category } from "@entities/Category";
 import { CategoryTask } from "@entities/CategoryTask";
 import { Task } from "@entities/Task";
 import { TaskLink } from "@entities/TaskLink";
 import { IdInput } from "@inputs/IdInput";
-import { TaskCreateInput, TaskUpdateInput } from "@inputs/TaskInput";
+import { TaskCreateInput, TaskFilterInput, TaskUpdateInput } from "@inputs/TaskInput";
 import { GraphQLContext } from "@middlewares/context/GraphQLContext";
 import { NoteContext, noteContext } from "@middlewares/context/NoteContext";
 import { isLogged } from "@utils/validators/isLogged";
-import { Arg, Authorized, Ctx, Mutation, Resolver } from "type-graphql";
-import { EntityManager, In } from "typeorm";
+import { Arg, Authorized, Ctx, Mutation, Query, Resolver } from "type-graphql";
+import { EntityManager, ILike, In } from "typeorm";
 
 @Resolver()
 export class TaskResolver {
+    @Authorized("ADMIN", "PREMIUM")
+    @Query(() => ListTaskDTO)
+    async taskQuery(
+        @Ctx() { user }: GraphQLContext,
+        @Arg("input") input: TaskFilterInput,
+    ): Promise<ListTaskDTO> {
+        await isLogged(user);
+
+        return await noteContext({ id: user!.id }, async (em) => {
+            try {
+                const [tasks, total] = await em.findAndCount(Task, {
+                    where: {
+                        userId: user!.id,
+                        ...(input.id && { id: input.id }),
+                        ...(input.isDone !== undefined && { isDone: input.isDone }),
+                        ...(input.title && { title: ILike(`%${input.title}%`) }),
+                        ...(input.priority && { priority: input.priority }),
+                        ...(input.categories?.length && {
+                            categoryNotes: {
+                                categoryId: In(input.categories),
+                            },
+                        }),
+                    },
+                    relations: {
+                        categoryTasks: {
+                            category: true,
+                        },
+                    },
+                    take: input.limit ?? 20,
+                    skip: input.offset ?? 0,
+                    order: { title: "ASC" },
+                });
+
+                return {
+                    tasks: tasks.map((task) =>
+                        toTaskDTO(
+                            task,
+                            task.categoryTasks.map((x) => x.category),
+                        ),
+                    ),
+                    total,
+                };
+            } catch (error) {
+                console.error(error);
+
+                throw new Error(TASK_QUERY_FAILED);
+            }
+        });
+    }
+
+    @Authorized("ADMIN", "PREMIUM")
+    @Query(() => ListTaskDTO)
+    async taskQueryLinked(
+        @Ctx() { user }: GraphQLContext,
+        @Arg("idTask") idTask: IdInput,
+    ): Promise<ListTaskDTO> {
+        await isLogged(user);
+
+        return await noteContext({ id: user!.id }, async (em) => {
+            try {
+                const [t, total] = await em.findAndCount(TaskLink, {
+                    where: {
+                        userId: user!.id,
+                        taskOneId: idTask.id,
+                    },
+                    relations: {
+                        taskTwo: {
+                            categoryTasks: {
+                                category: true,
+                            },
+                        },
+                    },
+                });
+
+                const tasks = t.map((x) =>
+                    toTaskDTO(
+                        x.taskTwo,
+                        x.taskTwo.categoryTasks.map((y) => y.category),
+                    ),
+                );
+
+                return { tasks, total };
+            } catch (error) {
+                console.error(error);
+
+                throw new Error(TASK_QUERY_FAILED);
+            }
+        });
+    }
+
     @Authorized("ADMIN", "PREMIUM")
     @Mutation(() => TaskDTO)
     async taskCreate(
@@ -38,7 +129,7 @@ export class TaskResolver {
 
     @Authorized("ADMIN", "PREMIUM")
     @Mutation(() => TaskDTO)
-    async taskLinkedCreate(
+    async taskCreateLinked(
         @Ctx() { user }: GraphQLContext,
         @Arg("idTask") idTask: IdInput,
         @Arg("input") input: TaskCreateInput,
