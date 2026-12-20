@@ -36,7 +36,7 @@ export class Category extends BaseEntity {
     description?: string | null;
 
     @Column({ name: "category_type", type: "enum", enum: CategoryType, nullable: false })
-    category_type: CategoryType;
+    categoryType: CategoryType;
 
     @CreateDateColumn({ name: "created_at" })
     createdAt: Date;

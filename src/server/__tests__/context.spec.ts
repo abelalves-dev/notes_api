@@ -7,7 +7,7 @@ import { sign } from "jsonwebtoken";
 import { buildContext } from "../context";
 
 jest.mock("@config/env", () => ({
-    env: { nodeEnv: "development", jwt: { secret: "test-secret" } },
+    env: { nodeEnv: "development", jwt: { secret: "test-secret", expiresIn: 3600 } },
 }));
 
 const user: NoteContext = {

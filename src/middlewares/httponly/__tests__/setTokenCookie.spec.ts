@@ -4,7 +4,7 @@ import type { Response } from "express";
 import { setTokenCookie } from "../setTokenCookie";
 
 jest.mock("@config/env", () => ({
-    env: { nodeEnv: "development", jwt: { secret: "test-secret" } },
+    env: { nodeEnv: "development", jwt: { secret: "test-secret", expiresIn: 3600 } },
 }));
 
 const buildResponse = (): { cookie: jest.Mock } => ({ cookie: jest.fn() });
@@ -62,6 +62,28 @@ describe("setTokenCookie", () => {
             "accessToken",
             "token-value",
             expect.objectContaining({ secure: true }),
+        );
+    });
+
+    it("allows cross-site cookies in production", () => {
+        env.nodeEnv = "production";
+
+        setTokenCookie(res as unknown as Response, "token-value");
+
+        expect(res.cookie).toHaveBeenCalledWith(
+            "accessToken",
+            "token-value",
+            expect.objectContaining({ sameSite: "none" }),
+        );
+    });
+
+    it("expires the cookie together with the token", () => {
+        setTokenCookie(res as unknown as Response, "token-value");
+
+        expect(res.cookie).toHaveBeenCalledWith(
+            "accessToken",
+            "token-value",
+            expect.objectContaining({ maxAge: 3600 * 1000 }),
         );
     });
 });

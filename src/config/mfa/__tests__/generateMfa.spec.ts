@@ -46,6 +46,26 @@ describe("generateMfa", () => {
         expect(first.uri).not.toBe(second.uri);
     });
 
+    it("reuses an existing secret so a pending QR code stays valid", () => {
+        const existing = generateMfa("john@example.com");
+        const reused = generateMfa("john@example.com", MFA_ISSUER, existing.secret);
+
+        expect(reused).toEqual(existing);
+    });
+
+    it("ignores spaces in an existing secret", () => {
+        const existing = generateMfa("john@example.com");
+        const spaced = `${existing.secret.slice(0, 8)} ${existing.secret.slice(8)}`;
+
+        expect(generateMfa("john@example.com", MFA_ISSUER, spaced)).toEqual(existing);
+    });
+
+    it("rejects a whitespace-only existing secret", () => {
+        expect(() => generateMfa("john@example.com", MFA_ISSUER, "   ")).toThrow(
+            "MFA secret is required.",
+        );
+    });
+
     it.each(["", "   "])("rejects an empty label (%p)", (label) => {
         expect(() => generateMfa(label)).toThrow("MFA label is required.");
     });

@@ -11,7 +11,7 @@ export interface NoteContext {
 const SET_CURRENT_USER_ID = "SELECT set_config('app.current_user_id', $1, true)";
 
 export async function noteContext<T>(
-    context: NoteContext,
+    context: Pick<NoteContext, "id">,
     runTransation: (em: EntityManager) => Promise<T> | T,
 ): Promise<T> {
     return AppDataSource.transaction(async (manager) => {

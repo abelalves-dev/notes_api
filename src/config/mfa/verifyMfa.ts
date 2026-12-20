@@ -7,15 +7,15 @@ function normalize(value: string): string {
     return value.replace(/\s+/g, "");
 }
 
-export function verifyMfa({ token, secret, window = 1 }: MfaVerifyOptions): boolean {
-    const normalizedToken = normalize(token);
+export function verifyMfa({ codeMfa, secret, window = 1 }: MfaVerifyOptions): boolean {
+    const normalizedCode = normalize(codeMfa);
     const normalizedSecret = normalize(secret);
 
-    if (!normalizedToken || !normalizedSecret) return false;
+    if (!normalizedCode || !normalizedSecret) return false;
 
     try {
         const delta = TOTP.validate({
-            token: normalizedToken,
+            token: normalizedCode,
             secret: normalizedSecret,
             algorithm: env.mfa.algorithm,
             digits: env.mfa.digits,

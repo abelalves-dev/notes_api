@@ -1,15 +1,12 @@
 import { env } from "@config/env";
 import type { Response } from "express";
 
-import { type InterfaceToken } from "./InterfaceToken";
-
-const COOKIE_NAME: keyof InterfaceToken = "accessToken";
+import { ACCESS_TOKEN_COOKIE } from "./InterfaceToken";
+import { tokenCookieOptions } from "./tokenCookieOptions";
 
 export function setTokenCookie(res: Response, token: string): void {
-    res.cookie(COOKIE_NAME, token, {
-        httpOnly: true,
-        secure: env.nodeEnv === "production",
-        sameSite: "lax",
-        path: "/",
+    res.cookie(ACCESS_TOKEN_COOKIE, token, {
+        ...tokenCookieOptions(),
+        maxAge: env.jwt.expiresIn * 1000,
     });
 }

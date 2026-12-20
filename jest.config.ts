@@ -9,7 +9,9 @@ const config: Config = {
     moduleNameMapper: {
         "^@config/(.*)$": "<rootDir>/src/config/$1",
         "^@controllers/(.*)$": "<rootDir>/src/controllers/$1",
+        "^@dtos/(.*)$": "<rootDir>/src/dtos/$1",
         "^@entities/(.*)$": "<rootDir>/src/entities/$1",
+        "^@inputs/(.*)$": "<rootDir>/src/inputs/$1",
         "^@middlewares/(.*)$": "<rootDir>/src/middlewares/$1",
         "^@models/(.*)$": "<rootDir>/src/models/$1",
         "^@repositories/(.*)$": "<rootDir>/src/repositories/$1",
