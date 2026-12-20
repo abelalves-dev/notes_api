@@ -1,5 +1,6 @@
 import "reflect-metadata";
 
+import { CATEGORY_INVALID } from "@config/constatns";
 import { TaskPriority } from "@utils/enums/taskPriority";
 import { validate, ValidationError } from "class-validator";
 
@@ -22,12 +23,16 @@ const messagesFor = (errors: ValidationError[], property: string): string[] => {
 };
 
 const validId = "f47ac10b-58cc-4372-a567-0e02b2c3d479";
+const otherValidId = "9b2f8a1e-3c4d-4e5f-8a9b-0c1d2e3f4a5b";
+
+const validCategories = [validId, otherValidId];
 
 const validCreateValues = {
     isDone: false,
     title: "My task",
     description: "Some description",
     priority: TaskPriority.MEDIUM,
+    categories: validCategories,
 };
 
 describe("TaskInput", () => {
@@ -43,6 +48,7 @@ describe("TaskInput", () => {
                 isDone: false,
                 title: "My task",
                 priority: TaskPriority.LOW,
+                categories: validCategories,
             });
 
             await expect(validateDto(input)).resolves.toHaveLength(0);
@@ -61,20 +67,23 @@ describe("TaskInput", () => {
             expect(input.priority).toBe(TaskPriority.MEDIUM);
         });
 
-        it("accepts an input with only the title because the other fields have defaults", async () => {
-            const input = buildDto(TaskCreateInput, { title: "My task" });
+        it("accepts an input with only title and categories because the other fields have defaults", async () => {
+            const input = buildDto(TaskCreateInput, {
+                title: "My task",
+                categories: validCategories,
+            });
 
             expect(input.isDone).toBe(false);
             expect(input.priority).toBe(TaskPriority.MEDIUM);
             await expect(validateDto(input)).resolves.toHaveLength(0);
         });
 
-        it("requires the title", async () => {
+        it("requires the title and categories", async () => {
             const input = buildDto(TaskCreateInput, {});
 
             const errors = await validateDto(input);
 
-            expect(errorProperties(errors)).toEqual(["title"]);
+            expect(errorProperties(errors)).toEqual(["categories", "title"]);
         });
 
         it("keeps explicitly provided values instead of the defaults", async () => {
@@ -163,13 +172,45 @@ describe("TaskInput", () => {
                 "Priority must be a valid option: LOW, MEDIUM, HIGH, URGENT.",
             );
         });
+
+        it("accepts an empty categories array", async () => {
+            const input = buildDto(TaskCreateInput, { ...validCreateValues, categories: [] });
+
+            await expect(validateDto(input)).resolves.toHaveLength(0);
+        });
+
+        it("rejects an invalid category uuid", async () => {
+            const input = buildDto(TaskCreateInput, {
+                ...validCreateValues,
+                categories: [validId, "not-a-uuid"],
+            });
+
+            const errors = await validateDto(input);
+
+            expect(errorProperties(errors)).toEqual(["categories"]);
+            expect(messagesFor(errors, "categories")).toContain(CATEGORY_INVALID);
+        });
+
+        it("rejects duplicate categories", async () => {
+            const input = buildDto(TaskCreateInput, {
+                ...validCreateValues,
+                categories: [validId, validId],
+            });
+
+            const errors = await validateDto(input);
+
+            expect(errorProperties(errors)).toEqual(["categories"]);
+            expect(messagesFor(errors, "categories")).toContain("Category must be unique.");
+        });
     });
 
     describe("TaskUpdateInput", () => {
-        it("accepts an empty input because every field is optional", async () => {
+        it("requires categories", async () => {
             const input = buildDto(TaskUpdateInput, {});
 
-            await expect(validateDto(input)).resolves.toHaveLength(0);
+            const errors = await validateDto(input);
+
+            expect(errorProperties(errors)).toEqual(["categories"]);
         });
 
         it("accepts a valid input", async () => {
@@ -184,9 +225,34 @@ describe("TaskInput", () => {
                 title: null,
                 description: null,
                 priority: null,
+                categories: validCategories,
             });
 
             await expect(validateDto(input)).resolves.toHaveLength(0);
+        });
+
+        it("accepts an empty categories array", async () => {
+            const input = buildDto(TaskUpdateInput, { categories: [] });
+
+            await expect(validateDto(input)).resolves.toHaveLength(0);
+        });
+
+        it("rejects an invalid category uuid", async () => {
+            const input = buildDto(TaskUpdateInput, { categories: [validId, "not-a-uuid"] });
+
+            const errors = await validateDto(input);
+
+            expect(errorProperties(errors)).toEqual(["categories"]);
+            expect(messagesFor(errors, "categories")).toContain(CATEGORY_INVALID);
+        });
+
+        it("rejects duplicate categories", async () => {
+            const input = buildDto(TaskUpdateInput, { categories: [validId, validId] });
+
+            const errors = await validateDto(input);
+
+            expect(errorProperties(errors)).toEqual(["categories"]);
+            expect(messagesFor(errors, "categories")).toContain("Category must be unique.");
         });
 
         it.each([
@@ -195,7 +261,10 @@ describe("TaskInput", () => {
             ["description", "a".repeat(513)],
             ["priority", "INVALID"],
         ])("rejects the invalid %s", async (property, value) => {
-            const input = buildDto(TaskUpdateInput, { [property]: value });
+            const input = buildDto(TaskUpdateInput, {
+                [property]: value,
+                categories: validCategories,
+            });
 
             const errors = await validateDto(input);
 
@@ -227,6 +296,36 @@ describe("TaskInput", () => {
             const input = buildDto(TaskFilterInput, { limit: null, offset: null });
 
             await expect(validateDto(input)).resolves.toHaveLength(0);
+        });
+
+        it("accepts null categories", async () => {
+            const input = buildDto(TaskFilterInput, { categories: null });
+
+            await expect(validateDto(input)).resolves.toHaveLength(0);
+        });
+
+        it("accepts an empty categories array", async () => {
+            const input = buildDto(TaskFilterInput, { categories: [] });
+
+            await expect(validateDto(input)).resolves.toHaveLength(0);
+        });
+
+        it("rejects an invalid category uuid", async () => {
+            const input = buildDto(TaskFilterInput, { categories: [validId, "not-a-uuid"] });
+
+            const errors = await validateDto(input);
+
+            expect(errorProperties(errors)).toEqual(["categories"]);
+            expect(messagesFor(errors, "categories")).toContain(CATEGORY_INVALID);
+        });
+
+        it("rejects duplicate categories", async () => {
+            const input = buildDto(TaskFilterInput, { categories: [validId, validId] });
+
+            const errors = await validateDto(input);
+
+            expect(errorProperties(errors)).toEqual(["categories"]);
+            expect(messagesFor(errors, "categories")).toContain("Category must be unique.");
         });
 
         it("rejects a non-integer limit", async () => {

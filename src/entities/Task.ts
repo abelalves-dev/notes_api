@@ -9,9 +9,12 @@ import {
     Index,
     JoinColumn,
     ManyToOne,
+    OneToMany,
     PrimaryGeneratedColumn,
     UpdateDateColumn,
 } from "typeorm";
+
+import { CategoryTask } from "./CategoryTask";
 
 @Entity("tasks")
 @Index("idx_tasks_user_id", ["userId"])
@@ -43,6 +46,9 @@ export class Task extends BaseEntity {
         default: TaskPriority.MEDIUM,
     })
     priority: TaskPriority;
+
+    @OneToMany(() => CategoryTask, (cat) => cat.task, { eager: false })
+    categoryTasks: CategoryTask[];
 
     @CreateDateColumn({ name: "created_at" })
     createdAt: Date;
