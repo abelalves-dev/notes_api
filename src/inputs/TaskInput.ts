@@ -1,5 +1,14 @@
+import { CATEGORY_INVALID } from "@config/constatns";
 import { TaskPriority } from "@utils/enums/taskPriority";
-import { IsBoolean, IsEnum, IsInt, IsOptional, IsUUID, MaxLength } from "class-validator";
+import {
+    ArrayUnique,
+    IsBoolean,
+    IsEnum,
+    IsInt,
+    IsOptional,
+    IsUUID,
+    MaxLength,
+} from "class-validator";
 import { Field, InputType, Int } from "type-graphql";
 
 @InputType()
@@ -22,6 +31,11 @@ export class TaskCreateInput {
         message: "Priority must be a valid option: LOW, MEDIUM, HIGH, URGENT.",
     })
     priority: TaskPriority = TaskPriority.MEDIUM;
+
+    @Field(() => [String])
+    @ArrayUnique({ message: "Category must be unique." })
+    @IsUUID("4", { each: true, message: CATEGORY_INVALID })
+    categories: string[];
 }
 
 @InputType()
@@ -47,6 +61,11 @@ export class TaskUpdateInput {
         message: "Priority must be a valid option: LOW, MEDIUM, HIGH, URGENT.",
     })
     priority?: TaskPriority;
+
+    @Field(() => [String])
+    @ArrayUnique({ message: "Category must be unique." })
+    @IsUUID("4", { each: true, message: CATEGORY_INVALID })
+    categories: string[];
 }
 
 @InputType()
@@ -82,4 +101,10 @@ export class TaskFilterInput {
         message: "Priority must be a valid option: LOW, MEDIUM, HIGH, URGENT.",
     })
     priority?: TaskPriority;
+
+    @Field(() => [String], { nullable: true })
+    @IsOptional()
+    @ArrayUnique({ message: "Category must be unique." })
+    @IsUUID("4", { each: true, message: CATEGORY_INVALID })
+    categories?: string[];
 }

@@ -23,3 +23,12 @@ export const NOTE_UPDATE_FAILED = "Note update has failed.";
 export const NOTE_DELETE_FAILED = "Note delete has failed.";
 export const NOTE_DELETE_SUCCESS = "Note deleted successfully.";
 export const NOTE_CATEGORIES_INVALID = "Note categories invalid.";
+
+export const TASK_QUERY_FAILED = "Task query has failed.";
+export const TASK_NOT_FOUND = "Task not found.";
+export const TASK_CREATE_FAILED = "Task create has failed.";
+export const TASK_UPDATE_FAILED = "Task update has failed.";
+export const TASK_DELETE_FAILED = "Task delete has failed.";
+export const TASK_LINKED_DELETE_FAILED = "Task deleted failed because it has sub linked tasks.";
+export const TASK_DELETE_SUCCESS = "Task deleted successfully.";
+export const TASK_CATEGORIES_INVALID = "Task categories invalid.";
