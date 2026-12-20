@@ -16,10 +16,10 @@ import { TaskLink } from "@entities/TaskLink";
 import { IdInput } from "@inputs/IdInput";
 import { TaskCreateInput, TaskUpdateInput } from "@inputs/TaskInput";
 import { GraphQLContext } from "@middlewares/context/GraphQLContext";
-import { noteContext } from "@middlewares/context/NoteContext";
+import { NoteContext, noteContext } from "@middlewares/context/NoteContext";
 import { isLogged } from "@utils/validators/isLogged";
 import { Arg, Authorized, Ctx, Mutation, Resolver } from "type-graphql";
-import { In } from "typeorm";
+import { EntityManager, In } from "typeorm";
 
 @Resolver()
 export class TaskResolver {
@@ -32,47 +32,38 @@ export class TaskResolver {
         await isLogged(user);
 
         return await noteContext({ id: user!.id }, async (em) => {
-            try {
-                const categories = input.categories.length
-                    ? await em.find(Category, {
-                          where: {
-                              id: In(input.categories),
-                              userId: user!.id,
-                          },
-                      })
-                    : [];
+            return this.insertNewTask(input, em, user);
+        });
+    }
 
-                if (categories.length !== input.categories.length)
-                    throw new Error(TASK_CATEGORIES_INVALID);
+    @Authorized("ADMIN", "PREMIUM")
+    @Mutation(() => TaskDTO)
+    async taskLinkedCreate(
+        @Ctx() { user }: GraphQLContext,
+        @Arg("idTask") idTask: IdInput,
+        @Arg("input") input: TaskCreateInput,
+    ): Promise<TaskDTO> {
+        await isLogged(user);
 
-                const task = await em.save(Task, {
-                    isDone: input.isDone,
-                    title: input.title,
-                    description: input.description,
-                    priority: input.priority,
+        return await noteContext({ id: user!.id }, async (em) => {
+            const task = await em.findOne(Task, {
+                where: {
                     userId: user!.id,
-                });
+                    id: idTask.id,
+                },
+            });
 
-                if (categories.length > 0) {
-                    await em.save(
-                        CategoryTask,
-                        categories.map((category) => ({
-                            userId: user!.id,
-                            taskId: task.id,
-                            categoryId: category.id,
-                        })),
-                    );
-                }
+            if (!task) throw new Error(TASK_NOT_FOUND);
 
-                return toTaskDTO(task, categories);
-            } catch (error) {
-                console.error(error);
+            const newTask = await this.insertNewTask(input, em, user);
 
-                if (error instanceof Error && error.message === TASK_CATEGORIES_INVALID)
-                    throw error;
+            await em.save(TaskLink, {
+                userId: user!.id,
+                taskOneId: task.id,
+                taskTwoId: newTask.id,
+            });
 
-                throw new Error(TASK_CREATE_FAILED);
-            }
+            return newTask;
         });
     }
 
@@ -202,5 +193,52 @@ export class TaskResolver {
                 throw new Error(TASK_DELETE_FAILED);
             }
         });
+    }
+
+    private async insertNewTask(
+        input: TaskCreateInput,
+        em: EntityManager,
+        user?: NoteContext,
+    ): Promise<TaskDTO> {
+        try {
+            const categories = input.categories.length
+                ? await em.find(Category, {
+                      where: {
+                          id: In(input.categories),
+                          userId: user!.id,
+                      },
+                  })
+                : [];
+
+            if (categories.length !== input.categories.length)
+                throw new Error(TASK_CATEGORIES_INVALID);
+
+            const task = await em.save(Task, {
+                isDone: input.isDone,
+                title: input.title,
+                description: input.description,
+                priority: input.priority,
+                userId: user!.id,
+            });
+
+            if (categories.length > 0) {
+                await em.save(
+                    CategoryTask,
+                    categories.map((category) => ({
+                        userId: user!.id,
+                        taskId: task.id,
+                        categoryId: category.id,
+                    })),
+                );
+            }
+
+            return toTaskDTO(task, categories);
+        } catch (error) {
+            console.error(error);
+
+            if (error instanceof Error && error.message === TASK_CATEGORIES_INVALID) throw error;
+
+            throw new Error(TASK_CREATE_FAILED);
+        }
     }
 }
